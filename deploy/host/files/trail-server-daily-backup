@@ -3,7 +3,7 @@ set -Eeuo pipefail
 # Every night (trail-server-daily-backup.timer): the database, the admin settings and the kept
 # positions and messages, without stopping the server. Keeps the newest 14.
 # They hold where people and the server are, so only root can read them.
-# The private key of the encrypted pages (web-authority.pem) is left out: it stays on the server only. Without it every
+# The private key of the encrypted pages is not in them (/var/lib/trail-server/web): it stays on the server. Without it every
 # phone and computer is set up once more, which takes a few minutes.
 # To restore, see "Backups" in deploy/app/README.md.
 
@@ -31,7 +31,7 @@ docker exec trail-server-db pg_dump --username trail_server --dbname trail_serve
   --schema trail_server --format=custom > "${work}/database.dump"
 docker exec --interactive trail-server-db pg_restore --list < "${work}/database.dump" > /dev/null
 # The server replaces its files in one step, so each is always whole; ".new" is one being written.
-tar --create --gzip --file "${work}/settings.tar.gz" --directory "${STATE}" --exclude='*.new' --exclude='*.unreadable' --exclude='last-backup*' --exclude='web-authority.pem*' \
+tar --create --gzip --file "${work}/settings.tar.gz" --directory "${STATE}" --exclude='*.new' --exclude='*.unreadable' --exclude='last-backup*' \
   --warning=no-file-changed --warning=no-file-removed . || [[ $? -eq 1 ]]
 tar --list --gzip --file "${work}/settings.tar.gz" > /dev/null
 (cd -- "${work}" && sha256sum database.dump settings.tar.gz > SHA256SUMS)

@@ -15,8 +15,8 @@ namespace TrailServer.Api.Web;
 // Not every device holds an authority it was given to its limits: Chrome 124 on Android does not. All of them hold the
 // ones below it to theirs. So the authority signs one more, the signer, with the same limits, and its own private key is
 // then gone: nobody can sign for a public site with what is on the server.
-// The signer's private key is in one file only this account can read. It is never sent, shown or logged, the daily
-// backup leaves it out, and the key of the pages' certificate is never written down at all.
+// The signer's private key is in one file only this account can read. It is never sent, shown or logged, no
+// backup has it, and the key of the pages' certificate is never written down at all.
 public sealed class WebCertificate
 {
     public const string FileName = "web-authority.pem";

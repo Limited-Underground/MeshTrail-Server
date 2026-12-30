@@ -1488,7 +1488,8 @@ function showSet(id, focus = false) {
 const encrypted = location.protocol === 'https:';
 const webAddress = () => secure?.addresses.includes(location.hostname) ? location.hostname : secure?.addresses[0];
 const securePage = () => 'https://' + webAddress() + (secure.port === 443 ? '' : ':' + secure.port) + '/admin.html';
-const setupPage = () => encrypted ? 'http://' + webAddress() + '/setup.html' : location.origin + '/setup.html';
+// Opened by a name or through localhost, this page's own address may mean nothing to another device.
+const setupPage = () => encrypted || !secure?.addresses.includes(location.hostname) ? 'http://' + webAddress() + '/setup.html' : location.origin + '/setup.html';
 
 async function readSecure() {
   try {
@@ -1515,12 +1516,18 @@ function renderWeb() {
   const ready = secure?.ready === true, plain = state.settings.plainSignIn, problem = state.web?.problem;
   byId('web-this').textContent = location.origin + (encrypted ? ', encrypted.' : ', not encrypted.')
     + (ready || !problem || problem === 'off' ? '' : problem === 'no_address' ? " The server doesn't know its own address yet, so there is no secure page." : " The server's certificate can't be used, so there is no secure page. The installation guide says what to do.");
-  put('web-device', encrypted ? el('span', { className: 'done' }, 'Set up') : ready ? el('a', { className: 'btn', href: '/setup.html' }, 'Set up this device') : null);
+  put('web-device', encrypted ? el('span', { className: 'done' }, 'Encrypted') : ready ? el('a', { className: 'btn', href: '/setup.html' }, 'Set up this device') : null);
   byId('web-other').textContent = ready ? 'On that device, open ' + setupPage() + ' and follow the steps.' : 'Not possible until the secure page works.';
   put('web-add', ready ? el('button', { type: 'button', className: 'btn', data: { key: 'web-add' }, on: openAddDevice }, 'Show the QR code') : null);
   byId('web-plain-why').textContent = !plain ? 'Off. The admin code is taken only on the secure page.'
-    : 'Switch it off when every device you manage the server from is set up.' + (encrypted ? '' : " You can only do that on the secure page, so you can't lock yourself out.");
-  put('web-plain', el('button', { type: 'button', className: 'btn', disabled: saving || (plain && !encrypted), data: { key: 'web-plain' }, on: () => void saveSettings({ plainSignIn: !plain }) }, plain ? 'Switch off' : 'Switch on'));
+    : 'Switch it off when every device you manage the server from is set up. If the secure page ever stops answering, the installation guide says how to get back in.' + (encrypted ? '' : " You can only do that on the secure page, so you can't lock yourself out.");
+  put('web-plain', el('button', { type: 'button', className: 'btn', disabled: saving || (plain && !encrypted), data: { key: 'web-plain' }, on: () => void switchPlain(!plain) }, plain ? 'Switch off' : 'Switch on'));
+}
+
+// A page behind a clicked-away warning is encrypted too, but this device may not open it again. Only the person knows.
+async function switchPlain(on) {
+  if (!on && !await confirmed('Switch off sign-in without encryption?', 'Did this page open without a warning from the browser? If you clicked past one, set up this device first. After this, only devices that are set up can sign in.', 'Switch off')) return;
+  await saveSettings({ plainSignIn: on });
 }
 
 // The code only from an encrypted page (the server sends it nowhere else); without it, the server's own screen has it.

@@ -22,7 +22,8 @@ The server never speaks LoRa itself. The gateway can stand wherever the radio re
   needs assistance. No open page shows messages, group names or where the server is.
 - **The internet** is used only when an admin asks for a map, to download it. Everything else stays on the local network.
 - **Signing in** trades the admin code for a session in a cookie. A restart of the server signs everyone out.
-  Wrong codes make only the device they come from wait, so guessing cannot keep the admin out. A session made without
+  Wrong codes make only the device they come from wait, so guessing cannot keep the admin out. On the
+  encrypted pages nobody waits: the relay does not say which device asks, and the code is too long to guess. A session made without
   encryption is not good on the encrypted pages, nor the other way round.
 - **The certificate people add to their devices is limited** to private network addresses. Devices refuse it for any
   other site; `tools/certificate-limit` asks Windows, Android, iPhone and Mac themselves. Not every
@@ -43,7 +44,8 @@ only by the service. Maps are in `/var/lib/trail-server/maps`. The database has 
 `trail-server-postgres-data`.
 
 Every night a backup of the files and the database goes to `/var/backups/trail-server/daily`, readable only by root.
-The private key of the encrypted admin screen, `web-authority.pem`, is left out of it.
+The private key of the encrypted admin screen, is in
+`/var/lib/trail-server/web`, which no backup copies.
 The newest 14 stay. See [the application's guide](../deploy/app/README.md).
 
 ## The server computer

@@ -168,7 +168,7 @@ test("the server's location: kept, only for the admin, never public or logged", 
   assert.equal((await put({ location: home, units: "km", positionsAdminsOnly: false })).status, 200);
   gateway.position("Ana", 12.4, -45.6);
   await until(async () => (await state()).positions.length, "the position");
-  assert.deepEqual((await state()).settings, { location: home, units: "km", positionsAdminsOnly: false });
+  assert.deepEqual((await state()).settings, { location: home, units: "km", positionsAdminsOnly: false, plainSignIn: true });
   const hidden = async () => {
     for (const path of ["/api/live/v1/positions", "/api/live/v1/texts", "/api/health", "/map.html", "/map.js", "/admin.html", "/admin.js", "/api/admin/v1/gateway/state"]) {
       const text = await (await get(path)).text();
@@ -185,7 +185,7 @@ test("the server's location: kept, only for the admin, never public or logged", 
   gateway.server = server.url;
   await gateway.connect();
   cookie = (await post("/api/admin/v1/session", { code: server.code }, admin)).headers.get("set-cookie").split(";")[0];
-  assert.deepEqual((await state()).settings, { location: home, units: "km", positionsAdminsOnly: false });
+  assert.deepEqual((await state()).settings, { location: home, units: "km", positionsAdminsOnly: false, plainSignIn: true });
   await hidden();
   assert.equal((await put({ location: null, units: "miles", positionsAdminsOnly: false })).status, 200);
   assert.equal((await state()).settings.location, null);
@@ -263,7 +263,7 @@ test("damaged settings hide positions until the admin saves again", async () => 
   assert.equal((await put({ positionsAdminsOnly: false })).status, 200);
   assert.equal((await state()).storage.settingsLost, false);
   assert.equal((await put({ units: "km" })).status, 200);
-  assert.deepEqual((await state()).settings, { location: null, units: "km", positionsAdminsOnly: false }, "what is left out stays");
+  assert.deepEqual((await state()).settings, { location: null, units: "km", positionsAdminsOnly: false, plainSignIn: true }, "what is left out stays");
 });
 
 test("which groups the read-only map shows", async () => {

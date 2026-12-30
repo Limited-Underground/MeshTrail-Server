@@ -61,6 +61,13 @@ readonly SETTINGS_ROOT="${MAP_PARENT}/settings"
 [[ -d "${SETTINGS_ROOT}" && "$(stat --format='%u:%g:%a' "${SETTINGS_ROOT}")" == '1654:1654:700' ]] \
   || fail "settings storage has unexpected ownership or mode"
 
+# The private key of the encrypted pages. Outside the settings, so that no backup copies it, not even one of an older release.
+readonly WEB_ROOT="${MAP_PARENT}/web"
+[[ ! -L "${WEB_ROOT}" ]] || fail "the encrypted pages' folder cannot be a symbolic link"
+[[ -e "${WEB_ROOT}" ]] || install -d -o 1654 -g 1654 -m 0700 "${WEB_ROOT}"
+[[ -d "${WEB_ROOT}" && "$(stat --format='%u:%g:%a' "${WEB_ROOT}")" == '1654:1654:700' ]] \
+  || fail "the encrypted pages' folder has unexpected ownership or mode"
+
 # The first version used database-password for the PostgreSQL bootstrap role. Copy those
 # exact bytes during an in-place upgrade so the old running stack remains
 # restartable until the replacement stack has passed verification.
@@ -145,6 +152,9 @@ install -m 0644 "${DOCKER_DROP_IN_SOURCE}" \
   /etc/systemd/system/docker.service.d/10-trail-server-nftables.conf
 systemctl daemon-reload
 systemctl restart docker
+# The server's own addresses, for the certificate of its encrypted pages: known before it starts.
+install -m 0755 "${REPOSITORY_ROOT}/deploy/host/files/trail-server-address" /usr/local/sbin/trail-server-address
+/usr/local/sbin/trail-server-address once || printf "WARNING: this server's address was not found\n" >&2
 app_compose up --detach
 
 # Keep the same-origin development console synchronized with the exact
@@ -164,8 +174,7 @@ install -d -m 0755 /var/www/trail-server/vendor
 install -m 0644 "${MAP_PAGE_SOURCE}/vendor/maplibre-gl-5.0.1.js" "${MAP_PAGE_SOURCE}/vendor/maplibre-gl-5.0.1.css" \
   "${MAP_PAGE_SOURCE}/vendor/pmtiles-4.2.1.js" "${MAP_PAGE_SOURCE}/vendor/qrcode-generator-2.0.4.js" "${MAP_PAGE_SOURCE}/vendor/esptool-js-0.8.1.js" /var/www/trail-server/vendor/
 
-# The server's own addresses, for the certificate of its encrypted pages.
-install -m 0755 "${REPOSITORY_ROOT}/deploy/host/files/trail-server-address" /usr/local/sbin/trail-server-address
+# From here on it writes them again when they change.
 install -m 0644 "${REPOSITORY_ROOT}/deploy/host/files/trail-server-address.service" /etc/systemd/system/
 systemctl daemon-reload
 systemctl enable trail-server-address.service

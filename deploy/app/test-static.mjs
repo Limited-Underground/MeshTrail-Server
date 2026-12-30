@@ -294,7 +294,7 @@ assert.ok(compose.includes("TrailServer__GatewayLink__StateFile: /var/lib/trail-
 assert.ok(installer.includes("systemctl enable --now trail-server-daily-backup.timer"), "installer must switch the daily backup on");
 for (const unit of [".socket", ".service"]) assert.ok(!read("deploy/host/files/trail-server-gateway-tls" + unit).includes("\r"), "the secure link's units must have Unix line endings");
 for (const file of ["trail-server-web-tls.socket", "trail-server-web-tls.service", "trail-server-address", "trail-server-address.service"]) assert.ok(!read("deploy/host/files/" + file).includes("\r"), "the encrypted pages' files must have Unix line endings");
-assert.ok(read("deploy/host/files/trail-server-daily-backup").includes("--exclude='web-authority.pem*'"), "the private key of the encrypted pages must not be in the backups");
+assert.ok(compose.includes("TrailServer__WebPages__AuthorityFile: /var/lib/trail-server/web/web-authority.pem") && read("deploy/host/files/trail-server-daily-backup").includes("STATE='/var/lib/trail-server/settings'"), "the private key of the encrypted pages must be outside the folder that is backed up");
 assert.ok(installer.includes("systemctl enable trail-server-address.service"), "the server must be told its own address");
 for (const file of ["", ".service", ".timer"]) assert.ok(!read("deploy/host/files/trail-server-daily-backup" + file).includes("\r"), "daily backup files must have Unix line endings");
 

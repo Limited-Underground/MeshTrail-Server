@@ -12,6 +12,9 @@ public sealed class WebPagesOptions
     public string SecureUrl { get; set; } = "";
     // The port people use for them. A relay on the host passes it on (trail-server-web-tls.socket).
     public int PublicPort { get; set; } = 443;
+    // The certificate people add and the private key below it. Installed, it is in a folder of its own that no backup
+    // copies, not even the one of an older release. Empty: beside the settings.
+    public string AuthorityFile { get; set; } = "";
     // The server's own addresses, one on each line. Empty: the file "addresses" beside the settings.
     public string AddressFile { get; set; } = "";
 }
@@ -36,7 +39,7 @@ public static class WebPages
         var options = builder.Configuration.GetSection(WebPagesOptions.SectionName).Get<WebPagesOptions>() ?? new();
         var settings = builder.Configuration.GetSection(ServerSettingsOptions.SectionName).Get<ServerSettingsOptions>()?.File ?? "";
         string Beside(string name) => settings.Length > 0 ? Path.Combine(Path.GetDirectoryName(Path.GetFullPath(settings))!, name) : "";
-        var web = WebCertificate.Open(options.SecureUrl, Beside(WebCertificate.FileName), options.AddressFile.Length > 0 ? options.AddressFile : Beside("addresses"));
+        var web = WebCertificate.Open(options.SecureUrl, options.AuthorityFile.Length > 0 ? options.AuthorityFile : Beside(WebCertificate.FileName), options.AddressFile.Length > 0 ? options.AddressFile : Beside("addresses"));
         web.Tend(DateTimeOffset.UtcNow);
         builder.Services.AddSingleton(web).AddSingleton(new SetupWatch()).AddHostedService<Keeper>();
         builder.Services.AddOptions<WebPagesOptions>().Bind(builder.Configuration.GetSection(WebPagesOptions.SectionName));

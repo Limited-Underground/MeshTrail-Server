@@ -33,7 +33,7 @@ chmod 0400 "${SECRETS}"/*
 chown root:1654 "${SECRETS}/database-api-password" "${SECRETS}/admin-token"
 chmod 0440 "${SECRETS}/database-api-password" "${SECRETS}/admin-token"
 install -d -o root -g root -m 0755 /var/lib/trail-server
-install -d -o 1654 -g 1654 -m 0700 /var/lib/trail-server/maps /var/lib/trail-server/settings
+install -d -o 1654 -g 1654 -m 0700 /var/lib/trail-server/maps /var/lib/trail-server/settings /var/lib/trail-server/web
 
 compose up --detach --build
 
@@ -121,11 +121,11 @@ curl --fail --silent "${BASE}/api/web/v1/certificate" | openssl x509 -inform der
 page() { curl --silent --cacert /tmp/web.pem --connect-to "::127.0.0.1:5444" --output /dev/null --write-out '%{http_code}' "$1" || true; }
 [[ "$(page https://192.168.1.50/map.html)" == 200 && "$(page https://192.168.1.50/setup.html)" == 200 && "$(page https://192.168.1.50/api/health)" == 200 ]] || fail 'the encrypted pages do not work'
 [[ "$(page https://192.168.1.51/map.html)" == 000 && "$(page https://192.168.1.50/api/gateway/link)" == 404 ]] || fail 'the encrypted pages answer for more than their own address'
-[[ "$(stat --format='%u:%a' /var/lib/trail-server/settings/web-authority.pem)" == '1654:600' ]] || fail 'the private key of the pages must be private to the API account'
+[[ "$(stat --format='%u:%a' /var/lib/trail-server/web/web-authority.pem)" == '1654:600' ]] || fail 'the private key of the pages must be private to the API account'
 curl --silent "${BASE}/api/web/v1/check-code" | grep -Fq "$(openssl x509 -in /tmp/web.pem -noout -fingerprint -sha256 | tr -d ':' | cut -d= -f2 | cut -c1-20 | sed -E 's/(.{4})(.{4})(.{4})(.{4})(.{4})/\1 \2 \3 \4 \5/')" || fail 'the check code is not the start of the fingerprint'
 [[ "$(curl --silent --output /dev/null --write-out '%{http_code}' --header 'X-Forwarded-For: 192.168.1.77' "${BASE}/api/web/v1/check-code")" == 403 ]] || fail 'the check code is given to another device'
 compose logs --no-color trail-server-api > /tmp/api.log 2>&1
-if grep -Fq "$(sed -n '/PRIVATE KEY/{n;p;}' /var/lib/trail-server/settings/web-authority.pem | head -1)" /tmp/api.log; then fail 'the private key of the pages is in the log'; fi
+if grep -Fq "$(sed -n '/PRIVATE KEY/{n;p;}' /var/lib/trail-server/web/web-authority.pem | head -1)" /tmp/api.log; then fail 'the private key of the pages is in the log'; fi
 rm -f /tmp/api.log /tmp/web.pem
 echo "PASS: encrypted pages"
 
@@ -146,7 +146,7 @@ restored="$(mktemp -d)"
 tar --extract --gzip --file "${bundle}/settings.tar.gz" --directory "${restored}"
 cmp "${restored}/settings.json" /var/lib/trail-server/settings/settings.json && grep -Fq 'kept message' "${restored}/live-state.json" || fail 'the backup lacks the settings or messages'
 cmp "${restored}/server-certificate.pem" /var/lib/trail-server/settings/server-certificate.pem && [[ -s "${restored}/gateway-keys.json" ]] || fail 'the backup lacks the certificate or the keys'
-[[ -s "${restored}/addresses" && ! -e "${restored}/web-authority.pem" ]] || fail 'the private key of the pages must not be in a backup'
+[[ -s "${restored}/addresses" ]] && ! grep -rlF "$(sed -n '/PRIVATE KEY/{n;p;}' /var/lib/trail-server/web/web-authority.pem | head -1)" "${restored}" || fail 'the private key of the pages must not be in a backup'
 docker exec trail-server-db createdb --username trail_server restore_test
 docker exec --interactive trail-server-db pg_restore --username trail_server --dbname restore_test --exit-on-error < "${bundle}/database.dump"
 [[ "$(docker exec trail-server-db psql --username trail_server --dbname restore_test --tuples-only --no-align --command 'SELECT summary FROM trail_server.operator_notes')" == 'container test' ]] || fail 'the restored database lacks the note'

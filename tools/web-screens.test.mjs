@@ -69,6 +69,11 @@ test("signing in: the note without encryption, adding a device, and switching th
     assert.match(await d.text("setup-address"), /192\.168\.1\.50.*\/setup\.html/);
     assert.match(await d.text("setup-codes"), /([0-9A-F]{4} ){4}[0-9A-F]{4}/);
     await page.run("document.getElementById('add-device').close(); document.querySelector('#web-plain button').click()");
+    await d.press("Cancel");
+    assert.equal(await page.run("state.settings.plainSignIn"), true, "asks first");
+    await page.run("document.querySelector('#web-plain button').click()");
+    await page.see("document.getElementById('confirm').open");
+    await page.run("document.getElementById('confirm-yes').click()");
     await page.see("state.settings.plainSignIn === false");
 
     // A page without encryption that is still open somewhere else signs itself out.

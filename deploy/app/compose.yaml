@@ -159,6 +159,7 @@ services:
       # The encrypted pages, with a certificate for the server's own address. trail-server-address on the host writes that
       # address into the settings folder.
       TrailServer__WebPages__SecureUrl: https://0.0.0.0:8444
+      TrailServer__WebPages__AuthorityFile: /var/lib/trail-server/web/web-authority.pem
       # People's last positions and the group messages, kept over a restart.
       TrailServer__GatewayLink__StateFile: /var/lib/trail-server/settings/live-state.json
     secrets:
@@ -170,6 +171,8 @@ services:
       # The admin screen's settings, with the server's own location, and the kept positions and messages.
       # Not in the database; the daily backup copies this folder.
       - /var/lib/trail-server/settings:/var/lib/trail-server/settings:rw
+      # The private key of the encrypted pages. Outside the settings, so that no backup copies it.
+      - /var/lib/trail-server/web:/var/lib/trail-server/web:rw
     ports:
       - "127.0.0.1:5080:8080"
       # trail-server-gateway-tls.socket on the host passes port 8443 on to this one.

@@ -29,6 +29,7 @@ undo_notes() {
     echo "Undo the application: cd ${running} && sudo ./deploy/app/install-app.sh"
     echo "  A release from before 2026-12-26 ignores 'Only admins see positions': everyone on the Wi-Fi sees them and the messages again."
     echo "  A release from before 1.2.0 has no encrypted pages: signing in works without encryption again, also if you had switched that off."
+    echo "  The certificate stays on the server for later. Devices that were set up need nothing new when you update again."
     echo "  A release from before 2026-12-29 has no secure link: Gateways with a certificate cannot connect, and the plain link takes their names from anyone."
   fi
   [[ "${retried:-}" != yes ]] || echo 'An earlier attempt stopped. If its notes named kiosk files, use those: they are the older ones.'
