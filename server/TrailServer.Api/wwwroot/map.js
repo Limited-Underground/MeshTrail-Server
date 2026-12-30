@@ -247,8 +247,23 @@ async function showGateway() {
 // the kiosk rereads the Gateway line every 15 seconds and then changes the title
 // once the page has drawn a frame. A map that cannot load is still a working page.
 let kioskFrames = 0;
+// While somebody sets up a phone or computer for the encrypted pages: the start of the certificate's fingerprint, to
+// compare with what that device shows. Only here, on the screen connected to the server; the server gives it to no other.
+async function showCheck() {
+  const box = document.getElementById('check');
+  if (!box) return;
+  let check = null;
+  try {
+    const response = await fetch('/api/web/v1/check-code', {cache:'no-store', credentials:'omit', redirect:'error', signal: AbortSignal.timeout(5000)});
+    if (response.ok) check = (await response.json()).check;
+  } catch { /* no code */ }
+  box.hidden = !check;
+  const node = (tag, text) => Object.assign(document.createElement(tag), {textContent: text});
+  box.replaceChildren(...(check ? [node('h2', 'Setting up a phone or computer?'), node('p', "The certificate it got must start with this code. If it doesn't, don't use it."),
+    node('h3', 'Phone or Mac: SHA-256 fingerprint'), node('strong', check.others), node('h3', 'Windows: Thumbprint'), node('strong', check.windows)] : []));
+}
 async function kioskBeat() {
-  await Promise.all([showGateway(), refreshPeople()]);
+  await Promise.all([showGateway(), refreshPeople(), showCheck()]);
   if (document.visibilityState === 'visible') {
     window.requestAnimationFrame(() => {
       if (document.visibilityState === 'visible') document.title = 'MeshTrail Server TSK-' + ++kioskFrames;

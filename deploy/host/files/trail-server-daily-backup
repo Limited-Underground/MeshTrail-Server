@@ -3,6 +3,8 @@ set -Eeuo pipefail
 # Every night (trail-server-daily-backup.timer): the database, the admin settings and the kept
 # positions and messages, without stopping the server. Keeps the newest 14.
 # They hold where people and the server are, so only root can read them.
+# The private key of the encrypted pages is not in them (/var/lib/trail-server/web): it stays on the server. Without it every
+# phone and computer is set up once more, which takes a few minutes.
 # To restore, see "Backups" in deploy/app/README.md.
 
 readonly BACKUPS='/var/backups/trail-server/daily'

@@ -1,0 +1,8 @@
+[Unit]
+Description=MeshTrail Server: port for the encrypted web pages
+
+[Socket]
+ListenStream=0.0.0.0:443
+
+[Install]
+WantedBy=sockets.target

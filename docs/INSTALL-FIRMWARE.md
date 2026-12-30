@@ -7,14 +7,15 @@ computer with the page open. It is a trial for test boards. The Firmware Loader 
 
 ## Open the page so that it may use USB
 
-Browsers allow USB only on a secure page: HTTPS, or a `localhost` address. The server has no HTTPS yet, so use localhost
-on the computer the board is plugged into. With SSH access to the server:
+Browsers allow USB only on a secure page. Set up the computer the board is plugged into for the
+[encrypted admin screen](../deploy/app/README.md#the-encrypted-admin-screen) and use that. Or, with SSH access to the server,
+use a `localhost` address:
 
 ```
 ssh -N -L 8765:127.0.0.1:80 <user>@<server>
 ```
 
-Leave that window open, and open `http://localhost:8765/admin.html#settings/firmware` in Chrome or Edge.
+Then leave that window open, and open `http://localhost:8765/admin.html#settings/firmware` in Chrome or Edge.
 
 ## Put a firmware on the server
 

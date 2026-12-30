@@ -108,6 +108,7 @@ assert.ok(radio.includes('Availability: "unavailable"'), "radio must default una
 assert.ok(radio.includes('Reason: "not-configured"'), "radio must explain unavailable state");
 assert.ok(compose.includes('"127.0.0.1:5080:8080"'), "container port must bind only to host loopback");
 assert.ok(compose.includes('"127.0.0.1:5443:8443"') && !/^\s+- "(?!127\.0\.0\.1:)[\d.:]+:\d+"/m.test(compose), "the secure Gateway link must bind only to host loopback");
+assert.ok(compose.includes('"127.0.0.1:5444:8444"'), "the encrypted pages must bind only to host loopback");
 assert.ok(compose.includes("postgis/postgis:17-3.5@sha256:01a6a70e41e6c4467c8f55f6063555ed72db2d6662cd0d571040d42eadaeb6f6"), "PostGIS image must use the accepted immutable digest");
 assert.ok(compose.includes("name: trail-server-postgres-data"), "database volume must have a stable explicit name");
 assert.ok(compose.includes("database:\n    internal: true"), "database network must be internal");
@@ -161,7 +162,7 @@ assert.ok(installer.includes('"${MAP_PAGE_SOURCE}/map.html" "${MAP_PAGE_SOURCE}/
 assert.ok(installer.includes("rm -f /var/www/trail-server/network.html /var/www/trail-server/network.js"), "an upgrade must take the old open network page away");
 assert.ok(compose.includes("- /var/lib/trail-server/settings:/var/lib/trail-server/settings:rw") && compose.includes("TrailServer__Settings__File: /var/lib/trail-server/settings/settings.json")
   && installer.includes('install -d -o 1654 -g 1654 -m 0700 "${SETTINGS_ROOT}"'), "the admin settings must persist in a folder only the API reads");
-assert.ok(installer.includes('"${MAP_PAGE_SOURCE}/admin.html" "${MAP_PAGE_SOURCE}/admin.js" "${MAP_PAGE_SOURCE}/board.js" "${MAP_PAGE_SOURCE}/home.js" "${MAP_PAGE_SOURCE}/search.js" "${MAP_PAGE_SOURCE}/maps.js" "${MAP_PAGE_SOURCE}/gateways.js" "${MAP_PAGE_SOURCE}/firmware.js" "${MAP_PAGE_SOURCE}/admin.css" "${MAP_PAGE_SOURCE}/signin-terrain.svg" "${MAP_PAGE_SOURCE}/version.json" /var/www/trail-server/'), "application upgrades must publish the admin screen");
+assert.ok(installer.includes('"${MAP_PAGE_SOURCE}/setup.html" "${MAP_PAGE_SOURCE}/setup.js" "${MAP_PAGE_SOURCE}/admin.html" "${MAP_PAGE_SOURCE}/admin.js" "${MAP_PAGE_SOURCE}/board.js" "${MAP_PAGE_SOURCE}/home.js" "${MAP_PAGE_SOURCE}/search.js" "${MAP_PAGE_SOURCE}/maps.js" "${MAP_PAGE_SOURCE}/gateways.js" "${MAP_PAGE_SOURCE}/firmware.js" "${MAP_PAGE_SOURCE}/admin.css" "${MAP_PAGE_SOURCE}/signin-terrain.svg" "${MAP_PAGE_SOURCE}/version.json" /var/www/trail-server/'), "application upgrades must publish the admin screen");
 assert.ok(compose.includes("- /var/lib/trail-server/firmware:/var/lib/trail-server/firmware:ro") && compose.includes("TrailServer__Firmware__RootDirectory: /var/lib/trail-server/firmware")
   && installer.includes('install -d -o root -g root -m 0755 "${FIRMWARE_ROOT}"'), "the API may only read the board firmware");
 assert.ok(read(".gitattributes").includes("server/TrailServer.Api/wwwroot/version.json export-subst"), "an update package must carry its version");
@@ -292,6 +293,9 @@ assert.ok(verifier.includes("127.0.0.1:5080->8080/tcp"), "app verifier must requ
 assert.ok(compose.includes("TrailServer__GatewayLink__StateFile: /var/lib/trail-server/settings/live-state.json"), "positions and messages must outlive the container");
 assert.ok(installer.includes("systemctl enable --now trail-server-daily-backup.timer"), "installer must switch the daily backup on");
 for (const unit of [".socket", ".service"]) assert.ok(!read("deploy/host/files/trail-server-gateway-tls" + unit).includes("\r"), "the secure link's units must have Unix line endings");
+for (const file of ["trail-server-web-tls.socket", "trail-server-web-tls.service", "trail-server-address", "trail-server-address.service"]) assert.ok(!read("deploy/host/files/" + file).includes("\r"), "the encrypted pages' files must have Unix line endings");
+assert.ok(compose.includes("TrailServer__WebPages__AuthorityFile: /var/lib/trail-server/web/web-authority.pem") && read("deploy/host/files/trail-server-daily-backup").includes("STATE='/var/lib/trail-server/settings'"), "the private key of the encrypted pages must be outside the folder that is backed up");
+assert.ok(installer.includes("systemctl enable trail-server-address.service"), "the server must be told its own address");
 for (const file of ["", ".service", ".timer"]) assert.ok(!read("deploy/host/files/trail-server-daily-backup" + file).includes("\r"), "daily backup files must have Unix line endings");
 
 console.log(`Trail Server service scaffold checks passed (${requiredFiles.length} files).`);

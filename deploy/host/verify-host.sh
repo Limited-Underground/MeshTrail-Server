@@ -64,11 +64,13 @@ caddy validate --config /etc/caddy/Caddyfile >/dev/null
 pass "loopback host-ready page"
 rules="$(nft list table inet trail_server)"
 grep -Fq "${TRAIL_LAN_CIDR}" <<<"${rules}" || fail "firewall does not contain the configured LAN CIDR"
-grep -Fq "tcp dport { 22, 80, 8443 }" <<<"${rules}" \
+grep -Fq "tcp dport { 22, 80, 443, 8443 }" <<<"${rules}" \
   || fail "firewall does not contain the bounded LAN ports"
 pass "default-deny firewall profile"
 systemctl is-active --quiet trail-server-gateway-tls.socket || fail "the port for the Gateways' secure link is not open"
 pass "port for the Gateways' secure link"
+systemctl is-active --quiet trail-server-web-tls.socket || fail "the port for the encrypted pages is not open"
+pass "port for the encrypted pages"
 
 published="$(docker ps --format '{{.Ports}}')"
 if grep -Eq '0\.0\.0\.0:|\[::\]:' <<<"${published}"; then
@@ -81,7 +83,7 @@ while IFS= read -r listener; do
     127.*:*|\[::1\]:*) continue ;;
   esac
   port="${local_address##*:}"
-  [[ "${port}" == "22" || "${port}" == "80" || "${port}" == "8443" ]] \
+  [[ "${port}" == "22" || "${port}" == "80" || "${port}" == "443" || "${port}" == "8443" ]] \
     || fail "unexpected non-loopback TCP listener: ${local_address}"
 done < <(ss --listening --numeric --tcp --no-header)
 pass "no unexpected non-loopback TCP listeners"

@@ -19,7 +19,9 @@ public sealed class ServerSettings
     // PositionsAdminsOnly: the read-only map then shows no people.
     public sealed record Values(Place? Location, string Units, bool PositionsAdminsOnly = false,
         // Null until a Gateway's groups were read for the first time.
-        IReadOnlyList<GroupSetting>? Groups = null);
+        IReadOnlyList<GroupSetting>? Groups = null,
+        // Off: signing in works only on the encrypted pages.
+        bool PlainSignIn = true);
     // One group on the map. Mark picks its color and shape and stays the same; ReadOnly shows
     // its people on the read-only map.
     public sealed record GroupSetting(string Id, int Mark, bool ReadOnly);

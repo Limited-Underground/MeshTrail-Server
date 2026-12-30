@@ -240,7 +240,7 @@ test("without a way to reach USB the page says what to do", { skip }, async () =
   await run("Object.defineProperty(navigator, 'serial', { value: undefined, configurable: true }); renderFirmware()");
   await shows("fw-body", "Open this page in Chrome or Edge on a computer.");
   await run("Object.defineProperty(window, 'isSecureContext', { value: false, configurable: true }); renderFirmware()");
-  await shows("fw-body", "open this page through a localhost address");
+  await shows("fw-body", "open the secure page");
   await choose("heltec-v4.2");
   assert.equal(await run("[...document.querySelectorAll('#fw-body button')].at(-1).disabled"), true);
   await page.size(390, 844);

@@ -28,11 +28,17 @@ undo_notes() {
   else
     echo "Undo the application: cd ${running} && sudo ./deploy/app/install-app.sh"
     echo "  A release from before 2026-12-26 ignores 'Only admins see positions': everyone on the Wi-Fi sees them and the messages again."
+    echo "  A release from before 1.2.0 has no encrypted pages: signing in works without encryption again, also if you had switched that off."
+    echo "  The certificate stays on the server for later. Devices that were set up need nothing new when you update again."
     echo "  A release from before 2026-12-29 has no secure link: Gateways with a certificate cannot connect, and the plain link takes their names from anyone."
   fi
   [[ "${retried:-}" != yes ]] || echo 'An earlier attempt stopped. If its notes named kiosk files, use those: they are the older ones.'
   [[ ! -e "${HOSTBACKUP}/trail-server-kiosk" ]] || echo "Undo the kiosk files: sudo cp -a ${HOSTBACKUP}/trail-server-kiosk /usr/local/libexec/; sudo cp -a ${HOSTBACKUP}/trail-server-kiosk-capture /usr/local/sbin/; sudo cp -a ${HOSTBACKUP}/index.html /var/www/trail-server/"
-  [[ ! -e "${HOSTBACKUP}/nftables.conf" ]] || echo "Close port 8443: sudo systemctl disable --now trail-server-gateway-tls.socket; sudo sed -i 's/{ 22, 80, 8443 }/{ 22, 80 }/' /etc/nftables.conf; sudo nft --file /etc/nftables.conf"
+  if [[ -e "${HOSTBACKUP}/nftables.conf" ]] && ! grep -Fq '{ 22, 80, 443, 8443 }' "${HOSTBACKUP}/nftables.conf"; then
+    local close='trail-server-web-tls.socket'
+    grep -Fq '8443' "${HOSTBACKUP}/nftables.conf" || close+=' trail-server-gateway-tls.socket'
+    echo "Close the ports this opened: sudo systemctl disable --now ${close}; sudo cp -a ${HOSTBACKUP}/nftables.conf /etc/nftables.conf; sudo nft --file /etc/nftables.conf"
+  fi
 }
 trap 'undo_notes; echo "RESULT: STOPPED at line ${LINENO}. Nothing after this step ran. You can run this again; when the new release is already running it goes on from step 6."' ERR
 
@@ -53,8 +59,8 @@ echo "Running release: ${running}"
 resumed=no
 if [[ "${running}" == "${RELEASE}" ]]; then resumed=yes; echo "${COMMIT} is already the running release. Going on with step 6."; fi
 # Looked at before anything changes: step 7 changes this one line of the firewall and nothing else.
-grep -Eq 'tcp dport \{ 22, 80(, 8443)? \}' /etc/nftables.conf \
-  || { echo 'The line with the open ports in /etc/nftables.conf is not the usual one. Set it to { 22, 80 } or { 22, 80, 8443 } first.'; false; }
+grep -Eq 'tcp dport \{ 22, 80(, 8443|, 443, 8443)? \}' /etc/nftables.conf \
+  || { echo 'The line with the open ports in /etc/nftables.conf is not the usual one. Set it to { 22, 80 }, { 22, 80, 8443 } or { 22, 80, 443, 8443 } first.'; false; }
 if [[ "${resumed}" == no && -d "${RELEASE}" ]]; then
   retried=yes
   # A stopped earlier attempt; never installed because it is not running. Kept, not deleted.
@@ -105,25 +111,28 @@ fi
 echo '== 6. Update the server application (builds, restarts, then verifies itself)'
 (cd -- "${RELEASE}" && ./deploy/app/install-app.sh)
 
-echo '== 7. Open port 8443 for the secure link of the Gateways (the firewall keeps it to the local network)'
+echo '== 7. Open port 443 for the encrypted pages and 8443 for the secure link of the Gateways (the firewall keeps them to the local network)'
 install -d -m 0700 "${HOSTBACKUP}"
 cp -a /etc/nftables.conf "${HOSTBACKUP}/"
-if ! grep -Fq 'tcp dport { 22, 80, 8443 }' /etc/nftables.conf; then
+if ! grep -Fq 'tcp dport { 22, 80, 443, 8443 }' /etc/nftables.conf; then
   # Changed in place: whatever else was set in it stays.
   cp -a /etc/nftables.conf /etc/nftables.conf.new # its owner and mode
-  sed 's/tcp dport { 22, 80 }/tcp dport { 22, 80, 8443 }/' "${HOSTBACKUP}/nftables.conf" > /etc/nftables.conf.new
-  grep -Fq 'tcp dport { 22, 80, 8443 }' /etc/nftables.conf.new || { echo 'The firewall file is not as expected; the port was not opened.'; false; }
+  sed -E 's/tcp dport \{ 22, 80(, 8443)? \}/tcp dport { 22, 80, 443, 8443 }/' "${HOSTBACKUP}/nftables.conf" > /etc/nftables.conf.new
+  grep -Fq 'tcp dport { 22, 80, 443, 8443 }' /etc/nftables.conf.new || { echo 'The firewall file is not as expected; the ports were not opened.'; false; }
   nft --check --file /etc/nftables.conf.new
   sync /etc/nftables.conf.new
   mv -f /etc/nftables.conf.new /etc/nftables.conf # the old file or the new one, also after a power cut
 fi
 # Always, in case an earlier run stopped just before it. Replaces our own table in one step; the rules of Docker are not touched.
 nft --file /etc/nftables.conf
-install -m 0644 "${RELEASE}/deploy/host/files/trail-server-gateway-tls.socket" "${RELEASE}/deploy/host/files/trail-server-gateway-tls.service" /etc/systemd/system/
+install -m 0644 "${RELEASE}/deploy/host/files/trail-server-gateway-tls.socket" "${RELEASE}/deploy/host/files/trail-server-gateway-tls.service" \
+  "${RELEASE}/deploy/host/files/trail-server-web-tls.socket" "${RELEASE}/deploy/host/files/trail-server-web-tls.service" /etc/systemd/system/
 systemctl daemon-reload
-systemctl enable --now trail-server-gateway-tls.socket
+systemctl enable --now trail-server-gateway-tls.socket trail-server-web-tls.socket
 [[ "$(curl --insecure --silent --max-time 10 --output /dev/null --write-out '%{http_code}' https://127.0.0.1:8443/)" == '404' ]] \
   || echo 'WARNING: the secure link does not answer on port 8443. The Gateways page says why. Everything else goes on.'
+[[ "$(curl --insecure --silent --max-time 10 --output /dev/null --write-out '%{http_code}' https://127.0.0.1/map.html)" == '200' ]] \
+  || echo 'WARNING: the encrypted pages do not answer on port 443. Server > Access on the admin screen says why. Everything else goes on.'
 
 echo '== 8. Host verifier'
 bash "${RELEASE}/deploy/host/verify-host.sh"

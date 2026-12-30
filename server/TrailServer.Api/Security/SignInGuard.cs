@@ -16,10 +16,15 @@ public sealed class SignInGuard(AdminAccessToken access)
 
     public enum Answer { Right, Wrong, Wait }
 
+    // The encrypted pages come through a relay, which does not say from which device. One wait for all of them would let
+    // somebody who guesses keep the admin out, so there is none: the code has 64 random characters, which nobody guesses.
+    private const string NotKnown = "encrypted";
+
     // nowMs: from a clock that only goes forward, so setting the server's time cannot lengthen or end a wait.
     // While a device waits its code is not looked at, so it cannot learn whether that one was right.
     public (Answer Answer, int WaitSeconds) Try(string? authorizationHeader, string device, long nowMs)
     {
+        if (device == NotKnown) return (access.Authenticate(authorizationHeader) ? Answer.Right : Answer.Wrong, 0);
         lock (_gate)
         {
             var before = _devices.GetValueOrDefault(device);
@@ -34,10 +39,11 @@ public sealed class SignInGuard(AdminAccessToken access)
         }
     }
 
-    // Caddy is the only way in (the service listens on the computer itself only) and names the device in X-Forwarded-For;
+    // On the plain port Caddy is the only way in (the service listens on the computer itself only) and names the device in X-Forwarded-For;
     // the last address is the one Caddy saw. IPv6 goes by the whole address: by network, one guesser at home would keep everybody there out.
     public static string DeviceOf(HttpContext context)
     {
+        if (Web.WebPages.IsEncrypted(context)) return NotKnown;
         var named = context.Request.Headers["X-Forwarded-For"].LastOrDefault()?.Split(',')[^1].Trim();
         var address = IPAddress.TryParse(named, out var parsed) ? parsed : context.Connection.RemoteIpAddress;
         if (address is null) return "unknown";

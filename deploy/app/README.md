@@ -28,16 +28,46 @@ Next, [download an offline map](../../docs/MAPS.md).
 
 There is also a trial of [installing firmware on a board from the browser](../../docs/INSTALL-FIRMWARE.md).
 
+## The encrypted admin screen
+
+The admin screen is also at `https://<the server's IP address>/admin.html`. A name instead of the address does not work
+there: the certificate is good only for addresses, so the browser would always warn. A browser warns about it until the device has the server's
+certificate. On each phone or computer that manages the server, open `http://<server>/setup.html` and follow its steps.
+It takes a few minutes, once. Nobody needs it to look at the map.
+
+The setup page asks you to compare a check code. It is on the screen connected to the server for 30 minutes after a
+download, and on the encrypted admin screen of a device that is already set up, under Server > Access. Without a screen, sign in to the server with SSH:
+
+```sh
+sudo openssl x509 -in /var/lib/trail-server/web/web-authority.pem -noout -fingerprint -sha256   # phones and Mac
+sudo openssl x509 -in /var/lib/trail-server/web/web-authority.pem -noout -fingerprint -sha1     # Windows
+```
+
+Once every device is set up, switch off "Sign-in without encryption" under Server > Access.
+
+- `/var/lib/trail-server/web/web-authority.pem` holds the certificate, the one below it that signs for the pages, and the private key of that one. Only the service and root can read it, and it is **not**
+  in the backups. On a new disk or a new server a new one is made, and each device is set up again.
+- If the file is damaged, the server does not replace it: the encrypted pages stop, and signing in without encryption
+  works again. To make a new one, move the file away and restart the service. Then remove the old certificate from each
+  device and set it up again.
+- If the encrypted pages stop answering while the other sign-in is off, get back in from a computer with SSH access:
+  run `ssh -N -L 8765:127.0.0.1:80 <administrator>@<server>`, leave it open, and open `http://localhost:8765/admin.html`.
+- On Linux, Chrome keeps added certificates under its own Settings > Privacy and security > Security > Manage
+  certificates. Compare the SHA-256 fingerprint with the check code before you import the file. Not tried yet.
+- When the server gets another address, it makes a certificate for that address by itself, within a minute. The devices
+  need nothing new.
+
 ## Backups
 
 Every night at 03:30, or soon after the next start, `trail-server-daily-backup.timer` makes a backup without stopping
 the server. Each folder in `/var/backups/trail-server/daily` holds the database (`database.dump`), the settings with the
 positions, messages, alarms and the board of who is out (`settings.tar.gz`), and `SHA256SUMS`. The newest 14 stay.
 
-- They hold where people and the server are, and the private key of the secure Gateway link. Only root can read them; encrypt them before you copy them elsewhere.
+- They hold where people and the server are, and the private key of the secure Gateway link. The key of the encrypted admin screen is not in them. Only root can read them; encrypt them before you copy them elsewhere.
 - They are on the server's own disk, so they are gone when that disk is.
 - A location you clear in the settings stays in them for up to 14 nights.
 - Putting one back also brings back Gateway keys that you withdrew after that night. Withdraw them once more.
+- It also brings back whether signing in without encryption was on that night. Look at Server > Access afterwards.
 - Maps are not in them. Download them again on the admin screen.
 
 To put the settings, positions and messages of one night back:

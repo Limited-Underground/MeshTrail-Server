@@ -1,0 +1,21 @@
+[Unit]
+Description=MeshTrail Server: tells the server its own addresses, for its encrypted pages
+After=network.target
+
+[Service]
+ExecStart=/usr/local/sbin/trail-server-address
+Restart=always
+RestartSec=10
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/trail-server
+ProtectHome=yes
+# The settings folder is closed to everybody but the server's own account.
+CapabilityBoundingSet=CAP_DAC_OVERRIDE
+RestrictAddressFamilies=AF_NETLINK AF_UNIX
+MemoryDenyWriteExecute=yes
+
+[Install]
+WantedBy=multi-user.target

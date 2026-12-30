@@ -112,6 +112,11 @@ grep -Fq '127.0.0.1:5443->8443/tcp' <<<"${published}" \
   || fail "the Gateways' secure link is not published on host loopback"
 [[ "$(curl --insecure --silent --max-time 10 --output /dev/null --write-out '%{http_code}' https://127.0.0.1:5443/api/health || true)" == '404' ]] \
   || printf "WARNING: the Gateways' secure link does not answer; the admin screen says why\n" >&2
+grep -Fq '127.0.0.1:5444->8444/tcp' <<<"${published}" \
+  || fail "the encrypted pages are not published on host loopback"
+web_ready() { for _ in {1..15}; do curl --silent --max-time 10 http://127.0.0.1:5080/api/web/v1/secure | grep -Fq '"ready":true' && return 0; sleep 2; done; return 1; }
+web_ready \
+  || printf "WARNING: the encrypted pages are not ready; Server > Access on the admin screen says why\n" >&2
 if grep -Eq '0\.0\.0\.0:|\[::\]:' <<<"${published}"; then
   fail "API container publishes to all host interfaces"
 fi

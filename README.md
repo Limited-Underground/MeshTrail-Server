@@ -43,9 +43,11 @@ the server's side of the link. More in [Architecture](docs/ARCHITECTURE.md).
 
 It runs on one Debian 13 server with two gateway radios. These are known gaps:
 
-- The admin screen and the map use plain HTTP, and so does the gateway link for a gateway without a key. Anyone on the same Wi-Fi who listens in can read
-  what passes, the admin code included. Use it only on a network you trust, never on the internet.
-  Encrypted pages come before I call it ready for real use.
+- The admin screen can be encrypted, once you [set up each phone and computer](deploy/app/README.md#the-encrypted-admin-screen)
+  that manages the server. Signing in without encryption still works until you switch it off; until then, anyone on the
+  same Wi-Fi who listens in can read an admin code typed that way. The steps have not been tried on a real phone yet.
+- The open map, and the link of a gateway without a key, use plain HTTP. Use the server only on a network you trust,
+  never on the internet.
 - A gateway can have its own key and an encrypted link, but no radio has been tried with it yet, and one without a
   key can still connect.
 - There is one admin code and there are no separate accounts.

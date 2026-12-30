@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using TrailServer.Api.Configuration;
 using TrailServer.Api.Security;
+using TrailServer.Api.Web;
 
 namespace TrailServer.Api.GatewayLink;
 
@@ -21,18 +22,17 @@ public static class GatewayAdminEndpoints
             if (!sessions.Enabled) return Problem(StatusCodes.Status503ServiceUnavailable, "admin_unavailable");
             if (!FromAdminPage(context.Request)) return Problem(StatusCodes.Status400BadRequest, "admin_header_required");
             var fields = await ReadFieldsAsync(context);
-            var (key, wait) = fields is { Count: 1 } ? sessions.SignIn(fields.GetValueOrDefault("code"), SignInGuard.DeviceOf(context), DateTimeOffset.UtcNow) : (null, 0);
+            var (key, wait) = fields is { Count: 1 } ? sessions.SignIn(fields.GetValueOrDefault("code"), SignInGuard.DeviceOf(context), WebPages.IsEncrypted(context), DateTimeOffset.UtcNow) : (null, 0);
             if (wait > 0)
             {
                 context.Response.Headers.RetryAfter = wait.ToString(System.Globalization.CultureInfo.InvariantCulture);
                 return Results.Json(new { code = "too_many_tries", waitSeconds = wait }, statusCode: StatusCodes.Status429TooManyRequests);
             }
             if (key is null) return Problem(StatusCodes.Status401Unauthorized, "wrong_code");
-            // Not marked Secure: the server is plain HTTP on the local Wi-Fi until HTTPS returns.
-            context.Response.Cookies.Append(AdminSessions.Cookie, key, new CookieOptions
+            context.Response.Cookies.Append(AdminSessions.Cookie(WebPages.IsEncrypted(context)), key, new CookieOptions
             {
                 HttpOnly = true, SameSite = SameSiteMode.Strict, Path = "/api/admin", MaxAge = AdminSessions.Lifetime,
-                Secure = context.Request.IsHttps,
+                Secure = WebPages.IsEncrypted(context),
             });
             return Results.Ok(new { signedIn = true });
         });
@@ -41,8 +41,9 @@ public static class GatewayAdminEndpoints
         {
             NoStore(context);
             if (!FromAdminPage(context.Request)) return Problem(StatusCodes.Status400BadRequest, "admin_header_required");
-            sessions.SignOut(context.Request.Cookies[AdminSessions.Cookie]);
-            context.Response.Cookies.Delete(AdminSessions.Cookie, new CookieOptions { Path = "/api/admin" });
+            var name = AdminSessions.Cookie(WebPages.IsEncrypted(context));
+            sessions.SignOut(context.Request.Cookies[name]);
+            context.Response.Cookies.Delete(name, new CookieOptions { Path = "/api/admin", Secure = WebPages.IsEncrypted(context) });
             return Results.NoContent();
         });
 
@@ -52,7 +53,7 @@ public static class GatewayAdminEndpoints
             NoStore(context);
             var sessions = context.RequestServices.GetRequiredService<AdminSessions>();
             if (!sessions.Enabled) return Problem(StatusCodes.Status503ServiceUnavailable, "admin_unavailable");
-            if (!sessions.IsSignedIn(context.Request.Cookies[AdminSessions.Cookie], DateTimeOffset.UtcNow))
+            if (!sessions.IsSignedIn(context.Request.Cookies[AdminSessions.Cookie(WebPages.IsEncrypted(context))], WebPages.IsEncrypted(context), DateTimeOffset.UtcNow))
                 return Problem(StatusCodes.Status401Unauthorized, "sign_in_required");
             if (!FromAdminPage(context.Request)) return Problem(StatusCodes.Status400BadRequest, "admin_header_required");
             return await next(call);
@@ -61,6 +62,8 @@ public static class GatewayAdminEndpoints
         admin.MapPut("/settings", async (HttpContext context, ServerSettings settings) =>
         {
             if (await ReadSettingsAsync(context) is not { } change) return Problem(StatusCodes.Status400BadRequest, "invalid_settings");
+            // Only somebody who can sign in with encryption may switch the other way off.
+            if (settings.Current.PlainSignIn && !change(settings.Current).PlainSignIn && !WebPages.IsEncrypted(context)) return Problem(StatusCodes.Status403Forbidden, WebPages.SecurePageNeeded);
             return settings.Save(change) ? Results.Ok(new { ok = true }) : Problem(StatusCodes.Status500InternalServerError, "not_saved");
         });
 
@@ -194,7 +197,7 @@ public static class GatewayAdminEndpoints
         Rescue<TripBody>("/delete", (s, b) => s.Delete(b.Id));
 
         var gateway = admin.MapGroup("/gateway");
-        gateway.MapGet("/state", (GatewayLinkHub hub, GatewayCommands commands, ServerSettings settings, ServerUptime uptime, ServerVersion version, LiveStore store, Alarms alarms, Trips trips, Household household, Searches searches, ClockCheck clock, GatewayBook book, GatewayKeys keys, SecureLink secure) =>
+        gateway.MapGet("/state", (GatewayLinkHub hub, GatewayCommands commands, ServerSettings settings, ServerUptime uptime, ServerVersion version, LiveStore store, Alarms alarms, Trips trips, Household household, Searches searches, ClockCheck clock, GatewayBook book, GatewayKeys keys, SecureLink secure, WebCertificate web, HttpContext context) =>
         {
             store.TickBoard();
             var family = household.Current;
@@ -205,7 +208,9 @@ public static class GatewayAdminEndpoints
             var (positions, set, radio) = (hub.People(), settings.Current, hub.Radio());
             return Results.Ok(new
             {
-                settings = new { location = set.Location is { } place ? new { lat = place.Lat, lon = place.Lon } : null, units = set.Units, positionsAdminsOnly = set.PositionsAdminsOnly },
+                settings = new { location = set.Location is { } place ? new { lat = place.Lat, lon = place.Lon } : null, units = set.Units, positionsAdminsOnly = set.PositionsAdminsOnly, plainSignIn = set.PlainSignIn },
+                // The check code only where it can be trusted: on an encrypted page.
+                web = new { problem = web.Problem, encrypted = WebPages.IsEncrypted(context), check = WebPages.IsEncrypted(context) && web.CheckCodes is { } codes ? new { windows = codes.Windows, others = codes.Others } : null },
                 storage = new { saving = store.Saving, lastBackupUtc = settings.LastBackupUtc, settingsLost = settings.Lost, alarmsLostUtc = alarms.LostUtc, tripsLostUtc = trips.LostUtc, gatewaysLostUtc = book.LostUtc, keysLostUtc = keys.LostUtc, homeLostUtc = household.LostUtc, searchLostUtc = searches.LostUtc },
                 positions = positions.Select(p => new { member = p.Member, group = p.Group, name = p.Name, lat = p.Lat, lon = p.Lon, sinceUtc = p.SinceUtc, sinceKnown = p.SinceKnown, heardUtc = p.HeardUtc, heardExact = p.HeardExact, hears = hub.Hears(p) }),
                 alarms = alarms.List().Where(a => a.ConfirmedAtUtc is not { } at || DateTimeOffset.UtcNow - at < TimeSpan.FromDays(7)).Select(a => new
@@ -478,6 +483,10 @@ public static class GatewayAdminEndpoints
                     case "positionsAdminsOnly":
                         var only = field.Value.GetBoolean();
                         change = values => before(values) with { PositionsAdminsOnly = only };
+                        break;
+                    case "plainSignIn":
+                        var plain = field.Value.GetBoolean();
+                        change = values => before(values) with { PlainSignIn = plain };
                         break;
                     case "readOnlyMap":
                         if (field.Value.EnumerateObject().Count() != 2) return null;

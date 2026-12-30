@@ -36,18 +36,21 @@ async function stopped(child) {
 
 // maps: {} for a server with maps, or with other places to download them from.
 // Give it a folder to start again with the same settings and admin code; the folder is then yours to remove.
-export async function startServer({ admin = true, folder: given, direct = true, maps = null, secure = true, env = {} } = {}) {
+export async function startServer({ admin = true, folder: given, direct = true, maps = null, secure = true, web = true, env = {} } = {}) {
   const folder = given ?? fs.mkdtempSync(path.join(os.tmpdir(), "trail-admin-test-"));
   const kept = path.join(folder, "admin-token");
   const code = fs.existsSync(kept) ? fs.readFileSync(kept, "utf8").trim() : randomBytes(32).toString("hex"), tokenFile = path.join(folder, "admin-token");
   fs.writeFileSync(tokenFile, code + "\n");
-  const url = "http://127.0.0.1:" + await freePort(), gatewayUrl = "https://127.0.0.1:" + await freePort();
+  const url = "http://127.0.0.1:" + await freePort(), gatewayUrl = "https://127.0.0.1:" + await freePort(), webUrl = "https://127.0.0.1:" + await freePort();
+  // On a host the server's own addresses are written here (trail-server-address). This one is made up.
+  if (web && !fs.existsSync(path.join(folder, "addresses"))) fs.writeFileSync(path.join(folder, "addresses"), "192.168.1.50\n");
   let output = "";
   const child = spawn("dotnet", ["bin/Release/net10.0/TrailServer.Api.dll"], { cwd: api, env: { ...process.env, ASPNETCORE_URLS: url,
     ASPNETCORE_ENVIRONMENT: "Production", Logging__LogLevel__Default: "Debug",
     TrailServer__AdminAccess__Enabled: String(admin), TrailServer__AdminAccess__TokenFile: tokenFile,
     ...(maps ? { TrailServer__Maps__Enabled: "true", TrailServer__Maps__RootDirectory: path.join(folder, "maps"), ...Object.fromEntries(Object.entries(maps).map(([k, v]) => ["TrailServer__Maps__" + k, v])) } : {}),
     TrailServer__GatewayLink__SecureUrl: secure ? gatewayUrl : "",
+    TrailServer__WebPages__SecureUrl: web ? webUrl : "", TrailServer__WebPages__PublicPort: new URL(webUrl).port,
     TrailServer__Settings__File: path.join(folder, "settings.json"),
     ...(direct ? {} : { TrailServer__GatewayLink__DirectMessages: "false" }), // on, as installed, unless a test says no
     TrailServer__GatewayLink__StateFile: path.join(folder, "live-state.json"), ...env } });
@@ -68,8 +71,12 @@ export async function startServer({ admin = true, folder: given, direct = true, 
     if (!made.ok) throw new Error("no key: " + made.code);
     return { server: gatewayUrl, key: made.key, certificate: made.certificate };
   };
-  return { url, gatewayUrl, code, output: () => output, stop, trust };
+  return { folder, url, gatewayUrl, webUrl, code, output: () => output, stop, trust };
 }
+
+// Opens a page at the server's made-up address, as another device does; the certificate itself is checked elsewhere.
+export const ON_WIFI = ["--host-resolver-rules=MAP 192.168.1.50 127.0.0.1", "--ignore-certificate-errors"];
+export const onWifi = url => url.replace("127.0.0.1", "192.168.1.50");
 
 export function findBrowser() {
   return [process.env.CHROME_PATH, "/usr/bin/google-chrome", "/usr/bin/chromium", "/usr/bin/chromium-browser",
@@ -77,10 +84,10 @@ export function findBrowser() {
     .find(p => p && fs.existsSync(p));
 }
 
-export async function openPage(url, { width = 1280, height = 900 } = {}) {
+export async function openPage(url, { width = 1280, height = 900, args = [] } = {}) {
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), "trail-admin-browser-"));
   const child = spawn(findBrowser(), ["--headless=new", "--mute-audio", "--remote-debugging-port=0", "--user-data-dir=" + profile, "--no-first-run",
-    "--no-default-browser-check", "--disable-extensions", ...(process.platform === "linux" ? ["--no-sandbox", "--enable-unsafe-swiftshader"] : []), `--window-size=${width},${height}`, "about:blank"]);
+    "--no-default-browser-check", "--disable-extensions", ...(process.platform === "linux" ? ["--no-sandbox", "--enable-unsafe-swiftshader"] : []), `--window-size=${width},${height}`, ...args, "about:blank"]);
   let output = "";
   child.stderr.on("data", d => { output += d; });
   let quit = async () => {};

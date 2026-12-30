@@ -6,6 +6,7 @@ using System.Text;
 using Microsoft.AspNetCore.Connections;
 using Microsoft.AspNetCore.Connections.Features;
 using TrailServer.Api.Configuration;
+using TrailServer.Api.Web;
 
 namespace TrailServer.Api.GatewayLink;
 
@@ -74,22 +75,30 @@ public sealed class SecureLink
     // The TLS port beside the ones the server has. On it there is the Gateway link and nothing else.
     // The relay in front of it passes on a limited number of connections, so one that does not show a key in time is closed:
     // otherwise anybody on the network could take all the places and keep the Gateways out.
-    public void Listen(WebApplicationBuilder builder, TimeSpan untilHello)
+    // The encrypted pages (WebPages) have a port and a certificate of their own; both are opened here, as the server takes this only once.
+    public void Listen(WebApplicationBuilder builder, TimeSpan untilHello, WebCertificate web)
     {
-        if (Certificate is null) return;
-        var port = Port;
+        string[] urls = [.. (string[])(Certificate is null ? [] : [Url]), .. (string[])(web.Port == 0 ? [] : [web.Url])];
+        if (urls.Length == 0) return;
+        var (port, webPort) = (Port, web.Port);
         builder.WebHost.ConfigureKestrel(options => options.ConfigureEndpointDefaults(listen => listen.Use(next => async connection =>
         {
-            if ((connection.LocalEndPoint as IPEndPoint)?.Port != port) { await next(connection); return; }
+            if (port == 0 || (connection.LocalEndPoint as IPEndPoint)?.Port != port) { await next(connection); return; }
             using var late = new CancellationTokenSource(untilHello);
             using var closing = late.Token.Register(connection.Abort);
             connection.Items[Waiting] = late;
             await next(connection);
         })));
-        builder.WebHost.UseUrls([.. (builder.Configuration["urls"] ?? "http://localhost:5000").Split(';', StringSplitOptions.RemoveEmptyEntries), Url]);
+        builder.WebHost.UseUrls([.. (builder.Configuration["urls"] ?? "http://localhost:5000").Split(';', StringSplitOptions.RemoveEmptyEntries), .. urls]);
         builder.WebHost.ConfigureKestrel(options => options.ConfigureHttpsDefaults(https =>
         {
-            https.ServerCertificate = Certificate;
+            https.ServerCertificateSelector = (connection, _) => (connection?.LocalEndPoint as IPEndPoint)?.Port == webPort ? web.Certificate : Certificate;
+            https.OnAuthenticate = (connection, options) =>
+            {
+                if ((connection.LocalEndPoint as IPEndPoint)?.Port != webPort || web.Context is not { } pages) return;
+                options.ServerCertificateSelectionCallback = null; // or that one goes first, without the rest of the chain
+                options.ServerCertificateContext = pages;
+            };
             https.SslProtocols = SslProtocols.Tls12 | SslProtocols.Tls13; // the boards speak 1.2
         }));
     }
@@ -105,5 +114,6 @@ public sealed class SecureLink
     }
 
     // From the connection itself, not from a header, which anybody could send to the plain port.
-    public static bool IsSecure(HttpContext context) => context.Features.Get<ITlsHandshakeFeature>() is not null;
+    public static bool IsSecure(HttpContext context) =>
+        context.RequestServices.GetRequiredService<SecureLink>().Port is > 0 and var port && context.Connection.LocalPort == port;
 }
