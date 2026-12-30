@@ -1,0 +1,27 @@
+* text=auto
+
+# These files go to a Linux server.
+deploy/** text eol=lf
+
+*.css text eol=lf
+*.js text eol=lf
+*.json text eol=lf
+*.md text eol=lf
+*.mjs text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.ps1 text eol=crlf
+*.sh text eol=lf
+*.sql text eol=lf
+*.pbf binary
+
+# git archive writes the commit and its date into it; the admin page shows them.
+server/TrailServer.Api/wwwroot/version.json export-subst
+
+# License texts stay as their authors wrote them.
+LICENSE -text
+third-party/*.txt -text
+
+# Notes for this repository only.
+docs/contracts/gateway-link-security-proposal.md export-ignore
+.gitattributes export-ignore

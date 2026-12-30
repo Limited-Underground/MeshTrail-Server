@@ -1,0 +1,7 @@
+[Unit]
+Description=Trail Server daily backup
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/trail-server-daily-backup

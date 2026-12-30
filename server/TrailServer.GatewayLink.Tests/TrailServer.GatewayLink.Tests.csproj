@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../TrailServer.Api/GatewayLink/GatewayBook.cs" Link="GatewayBook.cs" />
+    <Compile Include="../TrailServer.Api/GatewayLink/GatewayKeys.cs" Link="GatewayKeys.cs" />
+    <Compile Include="../TrailServer.Api/GatewayLink/GatewayLinkHub.cs" Link="GatewayLinkHub.cs" />
+    <Compile Include="../TrailServer.Api/GatewayLink/GatewayCommands.cs" Link="GatewayCommands.cs" />
+    <Compile Include="../TrailServer.Api/GatewayLink/DirectMessages.cs" Link="DirectMessages.cs" />
+    <Compile Include="../TrailServer.Api/GatewayLink/Alarms.cs" Link="Alarms.cs" />
+    <Compile Include="../TrailServer.Api/GatewayLink/Trips.cs" Link="Trips.cs" />
+    <Compile Include="../TrailServer.Api/GatewayLink/Household.cs" Link="Household.cs" />
+    <Compile Include="../TrailServer.Api/GatewayLink/Searches.cs" Link="Searches.cs" />
+    <Compile Include="../TrailServer.Api/GatewayLink/ServerVersion.cs" Link="ServerVersion.cs" />
+    <Compile Include="../TrailServer.Api/GatewayLink/ClockCheck.cs" Link="ClockCheck.cs" />
+    <Compile Include="../TrailServer.Api/GatewayLink/DirectOverLink.cs" Link="DirectOverLink.cs" />
+    <Compile Include="../TrailServer.Api/Configuration/PrivateFile.cs" Link="PrivateFile.cs" />
+    <Compile Include="../TrailServer.Api/Configuration/KeptFile.cs" Link="KeptFile.cs" />
+  </ItemGroup>
+</Project>

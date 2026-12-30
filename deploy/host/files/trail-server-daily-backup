@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+# Every night (trail-server-daily-backup.timer): the database, the admin settings and the kept
+# positions and messages, without stopping the server. Keeps the newest 14.
+# They hold where people and the server are, so only root can read them.
+# To restore, see "Backups" in deploy/app/README.md.
+
+readonly BACKUPS='/var/backups/trail-server/daily'
+readonly STATE='/var/lib/trail-server/settings'
+readonly KEEP=14
+
+[[ ${EUID} -eq 0 ]] || { echo 'Run as root.' >&2; exit 1; }
+umask 077
+exec 9>/run/lock/trail-server-daily-backup.lock
+flock --nonblock 9 || { echo 'Another daily backup is running.' >&2; exit 1; }
+install -d -m 0700 -o root -g root "${BACKUPS}"
+# What a power cut left behind.
+find "${BACKUPS}" -mindepth 1 -maxdepth 1 -type d -name '.partial.*' -exec rm -rf -- {} +
+work="$(mktemp -d --tmpdir="${BACKUPS}" .partial.XXXXXX)"
+trap 'rm -rf -- "${work}"' EXIT
+
+# Right after a start the database may not answer yet.
+for attempt in {1..60}; do
+  docker exec trail-server-db pg_isready --quiet --username trail_server --dbname trail_server 2>/dev/null && break
+  [[ ${attempt} -lt 60 ]] || { echo 'The database does not answer.' >&2; exit 1; }
+  sleep 2
+done
+docker exec trail-server-db pg_dump --username trail_server --dbname trail_server \
+  --schema trail_server --format=custom > "${work}/database.dump"
+docker exec --interactive trail-server-db pg_restore --list < "${work}/database.dump" > /dev/null
+# The server replaces its files in one step, so each is always whole; ".new" is one being written.
+tar --create --gzip --file "${work}/settings.tar.gz" --directory "${STATE}" --exclude='*.new' --exclude='*.unreadable' --exclude='last-backup*' \
+  --warning=no-file-changed --warning=no-file-removed . || [[ $? -eq 1 ]]
+tar --list --gzip --file "${work}/settings.tar.gz" > /dev/null
+(cd -- "${work}" && sha256sum database.dump settings.tar.gz > SHA256SUMS)
+sync --file-system "${work}"
+
+name="$(date --utc +%Y%m%dT%H%M%SZ)"
+mv --no-target-directory -- "${work}" "${BACKUPS}/${name}"
+find "${BACKUPS}" -mindepth 1 -maxdepth 1 -type d -name '20*Z' | sort | head --lines="-${KEEP}" | xargs --no-run-if-empty rm -rf --
+
+# The admin screen shows when this was. Renamed into place, and nothing else done to it by name:
+# the folder belongs to the server's own account, which could put a link there.
+mark="$(mktemp --tmpdir="${STATE}" last-backup.XXXXXX)"
+mv --force --no-target-directory -- "${mark}" "${STATE}/last-backup"
+echo "DAILY_BACKUP_RESULT=PASS ${BACKUPS}/${name}"

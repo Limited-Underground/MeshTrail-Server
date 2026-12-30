@@ -1,0 +1,8 @@
+[Unit]
+Description=MeshTrail Server: port for the Gateways' secure link
+
+[Socket]
+ListenStream=0.0.0.0:8443
+
+[Install]
+WantedBy=sockets.target

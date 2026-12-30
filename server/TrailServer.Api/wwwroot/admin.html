@@ -1,0 +1,499 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer">
+<title>MeshTrail Server admin</title>
+<link rel="stylesheet" href="/admin.css">
+</head>
+<body>
+<svg hidden>
+  <symbol id="i-map" viewBox="0 0 24 24"><path d="M9 4 3 6.500v13L9 17l6 3 6-2.500v-13L15 7 9 4zM9 4v13M15 7v13"/></symbol>
+  <symbol id="i-people" viewBox="0 0 24 24"><path d="M9 11a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7zM2.500 20c0-3.600 2.900-6 6.500-6s6.500 2.400 6.500 6M16 4.300a3.500 3.500 0 0 1 0 6.400M18 14.500c2.200.8 3.500 2.800 3.500 5.500"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M3.500 11.500 12 4l8.500 7.500M6 9.500V20h12V9.500M10 20v-6h4v6"/></symbol>
+  <symbol id="i-board" viewBox="0 0 24 24"><path d="M5 5h14v16H5zM9 3h6v4H9zM8.500 11.500h7M8.500 15.500h4.500"/></symbol>
+  <symbol id="i-tree" viewBox="0 0 24 24"><path d="M12 3 7 10h2.500L5 16.500h14L14.500 10H17zM12 16.500V21"/></symbol>
+  <symbol id="i-signpost" viewBox="0 0 24 24"><path d="M12 3v18M8.500 21h7M12 5h6l2.500 2.500L18 10h-6M12 11.500H6L3.500 14 6 16.500h6"/></symbol>
+  <symbol id="i-flag" viewBox="0 0 24 24"><path d="M5.500 21V4M5.500 4.500h13l-3 4 3 4h-13"/></symbol>
+  <symbol id="i-rescue" viewBox="0 0 24 24"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 15.500a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7zM5.600 5.600l3.900 3.900M14.500 14.500l3.900 3.900M18.400 5.600l-3.900 3.900M9.500 14.500l-3.900 3.900"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5.500l3.500 2"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5h16v11H10l-5 4v-4H4z"/></symbol>
+  <symbol id="i-antenna" viewBox="0 0 24 24"><path d="M12 10v11M8.500 21h7M12 10a1.500 1.500 0 1 0 0-3 1.500 1.500 0 0 0 0 3zM7.800 12.700a6 6 0 0 1 0-8.400M16.200 4.300a6 6 0 0 1 0 8.400M5 15.500a10 10 0 0 1 0-14M19 1.500a10 10 0 0 1 0 14"/></symbol>
+  <symbol id="i-server" viewBox="0 0 24 24"><path d="M4 4h16v7H4zM4 13h16v7H4zM7.500 7.500h.01M7.500 16.500h.01M12 7.500h5M12 16.500h5"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.500 2h-15zM10 20.500h4"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><path d="M12 11.500a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.500 20.500c0-4 3.400-6.500 7.500-6.500s7.500 2.500 7.500 6.500"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><path d="M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 0 1 7 0v3"/></symbol><symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 4 2.500 20h19zM12 10v4.500M12 17.300v.01"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.500 4.500 4.500L19 7.500"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><path d="M5 12h.01M12 12h.01M19 12h.01"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="M4 12 20 4l-5 16-3.500-6.500zM11.500 13.500 20 4"/></symbol>
+  <symbol id="i-qr" viewBox="0 0 24 24"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 18h2v2h-2zM18 14h2M14 18v2"/></symbol>
+  <symbol id="i-logo" viewBox="0 0 32 32"><path class="fill" d="M4 25 12 9l5 9 3-5 8 12z"/><path d="M16 5.500a8 8 0 0 1 8 5M16 1.500a12 12 0 0 1 11.500 8"/></symbol>
+</svg>
+<div id="menu" class="pop" popover role="menu"></div>
+<p id="say" class="sr" role="alert"></p>
+<div id="app" class="out">
+<div id="bars"></div>
+<aside class="side">
+  <p class="brand"><svg class="logo" aria-hidden="true"><use href="#i-logo"/></svg><span>MeshTrail<small>Server</small></span></p>
+  <div id="tabs" role="tablist" aria-label="Admin areas" hidden>
+    <button role="tab" id="tab-live" title="Map" aria-controls="live" aria-selected="true"><svg class="ic" aria-hidden="true"><use href="#i-map"/></svg><span>Map</span></button>
+    <button role="tab" id="tab-board" title="Who is out" aria-controls="board" aria-selected="false" tabindex="-1"><svg class="ic" aria-hidden="true"><use href="#i-board"/></svg><span>Who is out</span></button>
+    <button role="tab" id="tab-people" title="Groups" aria-controls="people" aria-selected="false" tabindex="-1"><svg class="ic" aria-hidden="true"><use href="#i-people"/></svg><span>Groups</span></button>
+    <button role="tab" id="tab-messages" title="Messages" aria-controls="messages" aria-selected="false" tabindex="-1"><svg class="ic" aria-hidden="true"><use href="#i-chat"/></svg><span>Messages</span><span id="unread" class="cnt new" hidden></span></button>
+    <button role="tab" id="tab-gateway" title="Gateways" aria-controls="gateway" aria-selected="false" tabindex="-1"><svg class="ic" aria-hidden="true"><use href="#i-antenna"/></svg><span>Gateways</span></button>
+    <button role="tab" id="tab-settings" title="Server" aria-controls="settings" aria-selected="false" tabindex="-1"><svg class="ic" aria-hidden="true"><use href="#i-server"/></svg><span>Server</span></button>
+  </div>
+  <div id="side-gateways" class="gwmini"></div>
+</aside>
+<header class="strip">
+  <div id="heard" class="facts"></div>
+  <span id="uptime" class="uptime" hidden></span>
+  <time id="now"></time>
+  <div id="bell-box"></div>
+  <div id="account-box"></div>
+</header>
+<main>
+<p id="notice" class="notice" role="status" aria-live="polite" hidden></p>
+<form id="signin" class="signin" hidden>
+  <svg class="logo" aria-hidden="true"><use href="#i-logo"/></svg>
+  <h1>Sign in to MeshTrail Server</h1>
+  <label for="code">Admin code<input id="code" type="password" autocomplete="current-password" required spellcheck="false"></label>
+  <p id="signin-error" class="warn" role="alert"></p>
+  <button class="btn pri" type="submit">Sign in</button>
+  <a class="btn" href="/map.html">Just view the map</a>
+  <p class="mut">The code has 64 characters and was made when the server was installed. You stay signed in for 12 hours.</p>
+  <p class="mut">This server runs on your own network and doesn't need the internet.</p>
+</form>
+
+<section role="tabpanel" id="live" class="panes desk" aria-labelledby="tab-live" hidden>
+  <div class="pane dm">
+    <header class="wh"><h1>Live map</h1><div class="row"><div id="map-pick"></div><div id="map-tools"></div><button id="table-toggle" type="button" class="btn">Hide table</button></div></header>
+    <iframe id="map-frame" title="The map, with everyone's position"></iframe>
+  </div>
+  <aside class="pane insp">
+    <div id="selected" class="card"></div>
+    <h2>Needs attention</h2>
+    <div id="attention"></div>
+    <h2>Lately</h2>
+    <div id="lately"></div>
+  </aside>
+  <div class="pane dt">
+    <div class="bh"><h2>People</h2><div id="live-sort"></div></div>
+    <div id="live-table" class="tw"></div>
+  </div>
+</section>
+
+<section role="tabpanel" id="board" class="panes three brd" aria-labelledby="tab-board" hidden>
+  <div class="pane mid">
+    <header class="wh"><h1 id="board-title">Who is out</h1><div class="row"><div id="search-tools" class="row"></div><button id="board-print" type="button" class="btn">Print today</button><button id="board-record" type="button" class="btn">Record</button><button id="out-open" type="button" class="btn pri">Sign someone out</button></div></header>
+    <div id="home-top"></div>
+    <form id="fridge-form" class="fridge" autocomplete="off" hidden><label for="fridge">On the fridge</label><input id="fridge" maxlength="80" placeholder="One line for everybody: Soup at 6"><button id="fridge-save" type="submit" class="btn">Put it up</button></form>
+    <form id="start-form" class="fridge" autocomplete="off" hidden><label for="start-name">Start a search</label><input id="start-name" maxlength="80" placeholder="Its name: Miller, Creek loop"><button type="submit" class="btn pri">Start</button></form>
+    <div id="board-list" class="tw"></div>
+    <section id="search-log" aria-labelledby="log-title" hidden><div class="bh"><h2 id="log-title">Log</h2></div>
+      <form id="search-form" class="fridge" autocomplete="off"><label for="search-note" class="sr">A line for the log</label><input id="search-note" maxlength="300" placeholder="Write a line: weather, a clue, a decision"><button type="submit" class="btn">Write it down</button></form>
+      <div id="search-lines"></div></section>
+    <div id="search-people" class="tw"></div>
+  </div>
+  <aside class="pane insp flush">
+    <iframe id="board-map" title="Map of who is out"></iframe>
+    <div id="board-trip" class="card"></div>
+    <div id="board-note"></div>
+  </aside>
+</section>
+
+<section role="tabpanel" id="people" class="panes three" aria-labelledby="tab-people" hidden>
+  <div class="pane pick">
+    <header class="wh"><h1>Groups</h1><button id="new-group" type="button" class="ib" aria-label="Create group" title="Create group"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg></button></header>
+    <nav id="group-tabs" aria-label="Groups"></nav>
+  </div>
+  <div class="pane mid">
+    <header class="wh"><h1 id="group-title"></h1><div id="group-tools" class="row"></div></header>
+    <div id="group-notes"></div>
+    <div id="groups" class="tw"></div>
+  </div>
+  <aside class="pane insp flush">
+    <iframe id="group-map" title="Map of this group"></iframe>
+    <div id="group-person" class="card"></div>
+    <div id="group-details"></div>
+  </aside>
+</section>
+
+<section role="tabpanel" id="messages" aria-labelledby="tab-messages" hidden>
+  <header class="wh"><h1>Messages</h1><div class="row"><div id="feed-pick"></div><button id="announce-open" type="button" class="btn pri">Announce</button></div></header>
+  <div class="panes talks">
+    <div id="private-chats" class="pane pick" hidden>
+      <div class="bh"><h2>Private</h2></div>
+      <nav id="chat-people" aria-label="Private chats"></nav>
+      <p class="mut pp">Only you and that person see these, and anyone else who can sign in here.</p>
+    </div>
+    <div id="feeds" class="feeds"></div>
+    <p id="no-feeds" class="empty" hidden></p>
+  </div>
+</section>
+
+<section role="tabpanel" id="gateway" class="panes gwp" aria-labelledby="tab-gateway" hidden>
+  <div id="gateway-new" class="pane gwnew"></div>
+  <div id="gateways" class="gateways"></div>
+  <div class="pane wide">
+    <div class="bh"><h2>Devices heard</h2><div id="device-pick"></div></div>
+    <div id="devices" class="tw"></div>
+  </div>
+</section>
+
+<section role="tabpanel" id="settings" class="panes srv" aria-labelledby="tab-settings" hidden>
+  <div class="pane mid">
+    <header class="wh"><h1>Server</h1><span id="settings-note" role="status" aria-live="polite"></span></header>
+    <div class="set">
+      <div id="set-tabs" class="tablist" role="tablist" aria-label="Server settings">
+        <button type="button" role="tab" id="set-use" aria-controls="panel-use">What it's for</button>
+        <button type="button" role="tab" id="set-general" aria-controls="panel-general">General</button>
+        <button type="button" role="tab" id="set-map" aria-controls="panel-map">Map</button>
+        <button type="button" role="tab" id="set-board" aria-controls="panel-board">Who is out</button>
+        <button type="button" role="tab" id="set-access" aria-controls="panel-access">Access</button>
+        <button type="button" role="tab" id="set-backups" aria-controls="panel-backups">Backups</button>
+        <button type="button" role="tab" id="set-firmware" aria-controls="panel-firmware">Install firmware</button>
+        <button type="button" role="tab" id="set-about" aria-controls="panel-about">About</button>
+      </div>
+      <div id="panel-use" class="tabp" role="tabpanel" aria-labelledby="set-use">
+        <h2>What will this server help you with?</h2>
+        <div id="uses"></div>
+        <div id="family-set" hidden>
+          <div class="field top"><div class="fl">Who lives here<small>And visitors. They show as home or out on the first page.</small></div><div class="fc stack" id="household"></div></div>
+          <div class="field"><div class="fl">Home area<small>Someone whose radio left it and is heard in it again is home. Radios send their place every few minutes, so this is always a little late, and a radio may be in a car without its person. Shown only after signing in.</small></div><div class="fc" id="home-area"></div></div>
+          <div class="field"><div class="fl">Evening time<small>From then on the first page names who is not in yet. It makes no sound.</small></div><div class="fc" id="evening"></div></div>
+          <div class="field"><div class="fl">Show who is home on the open page<small>For a screen in the kitchen, and for the server's own screen. Anyone on your Wi-Fi sees it without signing in.</small></div><div class="fc" id="home-open"></div></div>
+        </div>
+        <div id="rescue-set" hidden>
+          <div class="field"><div class="fl">Teams call in<small>After this long without a call, a text or a place from their radio, a team has missed a call and it sounds. It counts for a running search at once.</small></div><div class="fc" id="rescue-calls-set"></div></div>
+        </div>
+      </div>
+      <div id="panel-general" class="tabp" role="tabpanel" aria-labelledby="set-general">
+        <div class="field"><div class="fl">Location<small>Distances and directions are measured from here. It shows only after signing in, never on the public view.</small></div><div class="fc" id="place"></div></div>
+        <form id="settings-form" class="placef" autocomplete="off" hidden>
+          <div class="row">
+            <label class="lat">Latitude<input id="lat" inputmode="text" autocomplete="off" placeholder="-90 to 90"></label>
+            <label class="lat">Longitude<input id="lon" inputmode="text" autocomplete="off" placeholder="-180 to 180"></label>
+          </div>
+          <small>Decimal degrees, or degrees, minutes and seconds as Google Maps gives them (12°34'56.7"N). You can paste both at once.</small>
+          <div class="row"><button class="btn pri" type="submit">Save location</button><button id="pick" class="btn" type="button">Pick on the map</button><button id="place-cancel" class="btn" type="button">Cancel</button></div>
+          <div id="pick-box" hidden><p class="mut">Click the spot where the server is, then save.</p><iframe id="pick-frame" title="Map for picking the server's spot"></iframe></div>
+        </form>
+        <div class="field"><div class="fl">Distance units</div><div class="fc" id="units"></div></div>
+      </div>
+      <div id="panel-map" class="tabp" role="tabpanel" aria-labelledby="set-map">
+        <h2>Maps on this server</h2>
+        <p class="mut maph">Stored here, so they work without internet. The one in use shows on every map page.</p>
+        <div id="map-work" aria-live="polite"></div>
+        <div id="map-list"></div>
+        <div class="row"><button id="map-get" type="button" class="btn pri">Download a map</button><button id="map-file" type="button" class="btn">Add from a file</button><input id="map-file-box" type="file" accept=".pmtiles" aria-label="Map file" hidden></div>
+        <div id="map-fields" hidden>
+          <div class="field"><div class="fl">Show first<small id="map-first-why"></small></div><div class="fc" id="map-first"></div></div>
+          <div class="field"><div class="fl">Space<small>2 GB more is always kept free for messages and backups.</small></div><div class="fc" id="map-space"></div></div>
+        </div>
+      </div>
+      <div id="panel-board" class="tabp" role="tabpanel" aria-labelledby="set-board">
+        <div class="field"><div class="fl">Usual time out<small>For someone who sends "Out" from their phone, and the first choice when you sign someone out.</small></div><div class="fc" id="usual"></div></div>
+        <div class="field wide-f"><label class="fl" for="steps">What to do when somebody is late<small>One step per line, up to 8. They show beside whoever is late.</small></label><textarea id="steps" rows="8"></textarea><div class="row"><button id="steps-save" type="button" class="btn pri">Save steps</button><span id="steps-note" role="status"></span></div></div>
+      </div>
+      <div id="panel-access" class="tabp" role="tabpanel" aria-labelledby="set-access">
+        <div class="field"><div class="fl">Show positions only to admins<small>The public view keeps the map but hides people. The server's own screen shows the public view.</small></div><div class="fc" id="seen"></div></div>
+        <div class="field"><div class="fl">Groups on the public map<small id="public-groups-why"></small></div><div class="fc" id="public-groups"></div></div>
+      </div>
+      <div id="panel-backups" class="tabp" role="tabpanel" aria-labelledby="set-backups">
+        <div class="field"><div class="fl">Daily backup<small>Made every night on this server's own disk. The last 14 days are kept.</small></div><div class="fc" id="backup"></div></div>
+      </div>
+      <div id="panel-firmware" class="tabp" role="tabpanel" aria-labelledby="set-firmware">
+        <h2>Install firmware on a board <span class="trial">Trial</span></h2>
+        <p class="tried">Only for a Heltec V4.2 you use for testing. For every other board, use the Firmware Loader app.</p>
+        <div id="fw-work" aria-live="polite"></div>
+        <div id="fw-body"></div>
+      </div>
+      <div id="panel-about" class="tabp" role="tabpanel" aria-labelledby="set-about"><h2>MeshTrail Server</h2>
+        <p id="version" class="ver">Version not known.</p>
+        <h2>Where the maps come from</h2>
+        <p>Streets and trails: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>, prepared by <a href="https://protomaps.com" target="_blank" rel="noopener noreferrer">Protomaps</a>. Landcover: © <a href="https://esa-worldcover.org/en/data-access" target="_blank" rel="noopener noreferrer">ESA WorldCover</a>, CC BY 4.0.</p>
+        <p>Satellite pictures: <a href="https://www.usgs.gov/programs/national-geospatial-program/national-map" target="_blank" rel="noopener noreferrer">U.S. Geological Survey, National Geospatial Program</a>. United States only.</p>
+        <p class="mut">Places and paths on the map are approximate. Do not rely on it alone for finding your way.</p></div>
+    </div>
+  </div>
+  <aside class="pane insp">
+    <h2>Health</h2>
+    <dl id="health" class="kv"></dl>
+    <h2>Recommended</h2>
+    <ul id="advice" class="att"></ul>
+  </aside>
+</section>
+</main>
+</div>
+
+<dialog id="create-dialog" aria-labelledby="create-title">
+  <form id="create">
+    <header><h2 id="create-title">Create a group</h2><button type="button" class="ib" data-close aria-label="Close"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></header>
+    <div class="dlg-b">
+      <div id="create-room"></div>
+      <div id="create-fields">
+        <label class="field" id="create-gateway-label"><span class="fl">Gateway</span><select id="create-gateway"></select></label>
+        <label class="field"><span class="fl">Group name</span><input id="create-name" required maxlength="47" autocomplete="off" placeholder="For example, Night shift"></label>
+        <fieldset>
+          <legend class="fl">Location sharing</legend>
+          <label class="choice"><input type="radio" name="rule" value="optional" checked><span><b>Each person chooses</b><small>Members decide whether to share their position.</small></span></label>
+          <label class="choice"><input type="radio" name="rule" value="required"><span><b>Required</b><small>Sharing is a condition of being in the group.</small></span></label>
+          <label class="choice"><input type="radio" name="rule" value="off"><span><b>Off</b><small>No positions in this group.</small></span></label>
+        </fieldset>
+        <p class="hint">The name and the location rule can't be changed after the group is created.</p>
+      </div>
+      <p id="create-note" class="warn" role="alert"></p>
+    </div>
+    <footer><button type="button" class="btn" data-close>Cancel</button><button id="create-go" type="submit" class="btn pri">Create group</button></footer>
+  </form>
+</dialog>
+
+<dialog id="out-dialog" aria-labelledby="out-title">
+  <form id="out-form" autocomplete="off">
+    <header><h2 id="out-title">Sign someone out</h2><button type="button" class="ib" data-close aria-label="Close"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></header>
+    <div class="dlg-b">
+      <div class="of"><span class="fl" id="out-who">Who</span><div id="out-people" class="chips" role="group" aria-labelledby="out-who"></div>
+        <input id="out-others" maxlength="80" aria-label="Someone without a radio, or a party" placeholder="Without a radio, or a party: The Millers, 4 people"></div>
+      <label class="of"><span class="fl">Where</span><input id="out-where" maxlength="80" placeholder="For example, Creek loop, parked at the gate"></label>
+      <div class="of"><label class="fl" for="out-by">Back by</label><div id="out-quick" class="chips"></div><input id="out-by" type="datetime-local"><p id="out-by-note" class="hint"></p></div>
+      <label class="of"><span class="fl">Check in on the way</span><select id="out-every"><option value="0">Not needed</option><option value="60">Every hour</option><option value="120">Every 2 hours</option><option value="240">Every 4 hours</option></select></label>
+      <p id="out-note" class="warn" role="alert"></p>
+    </div>
+    <footer><button type="button" class="btn" data-close>Cancel</button><button id="out-go" type="submit" class="btn pri">Sign them out</button></footer>
+  </form>
+</dialog>
+
+<dialog id="family-dialog" aria-labelledby="family-title">
+  <form id="family-form" autocomplete="off">
+    <header><h2 id="family-title">Set up for a family</h2><button type="button" class="ib" data-close aria-label="Close"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></header>
+    <div class="dlg-b">
+      <div class="of"><span class="fl" id="family-who">Who lives here</span><div id="family-people" class="chips" role="group" aria-labelledby="family-who"></div>
+        <input id="family-others" aria-label="People without a radio" placeholder="Without a radio: names with commas between"></div>
+      <label class="of"><span class="fl">Everyone in by</span><select id="family-evening"></select></label>
+      <fieldset>
+        <legend class="fl">Who may see who is home?</legend>
+        <label class="choice"><input type="radio" name="family-open" value="no"><span><b>Only after signing in</b><small>The open page and the server's own screen keep showing the map.</small></span></label>
+        <label class="choice"><input type="radio" name="family-open" value="yes"><span><b>Everyone on your Wi-Fi</b><small>Good for a screen in the kitchen. A guest sees it too: the names, who is out, where and until when, and that the house is empty when everyone is out.</small></span></label>
+      </fieldset>
+      <div class="differs"><h3>What will be different</h3><ul>
+        <li>The first page says who is home and who is out. The map stays, one click away.</li>
+        <li>Nobody is reported as not heard after 30 minutes. It shows in grey instead.</li>
+        <li>Finished times out are kept 7 days, not 30. Older ones are deleted now.</li>
+        <li>The board is not printed.</li></ul>
+        <p>Your groups, messages and other settings stay as they are.</p></div>
+      <p id="family-note" class="warn" role="alert"></p>
+    </div>
+    <footer><button type="button" class="btn" data-close>Cancel</button><button id="family-go" type="submit" class="btn pri">Start</button></footer>
+  </form>
+</dialog>
+
+<dialog id="rescue-dialog" aria-labelledby="rescue-title">
+  <form id="rescue-form" autocomplete="off">
+    <header><h2 id="rescue-title">Set up for search and rescue</h2><button type="button" class="ib" data-close aria-label="Close"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></header>
+    <div class="dlg-b">
+      <p class="tried"><b>This is a trial.</b> No rescue team has checked it yet. Keep following your team's own safety procedures, and don't rely on this server alone.</p>
+      <label class="of"><span class="fl">How often should teams call in?</span><select id="rescue-calls"></select></label>
+      <fieldset>
+        <legend class="fl">Who may see where people are?</legend>
+        <label class="choice"><input type="radio" name="rescue-open" value="no" checked><span><b>Only after signing in</b><small>The open map and the server's own screen show no people.</small></span></label>
+        <label class="choice"><input type="radio" name="rescue-open" value="yes"><span><b>Everyone on your Wi-Fi</b><small>Family and press on the same Wi-Fi see it too.</small></span></label>
+      </fieldset>
+      <div class="differs"><h3>What will be different</h3><ul>
+        <li>The first page is the search: teams, who is signed in, and the log. The map stays, one click away.</li>
+        <li>A team that misses a call sounds an alarm here. Nobody is reported by themselves after 30 minutes without a signal.</li>
+        <li>"Out" and "Back" from someone signed in to a search count as contact. Only this page marks a team back.</li>
+        <li>A search is kept until you delete it, with names and phone numbers.</li>
+        <li id="rescue-home">The open page stops showing who is home.</li></ul>
+        <p>Your groups, messages and other settings stay as they are. Write no health details about the missing person here.</p></div>
+      <p id="rescue-note" class="warn" role="alert"></p>
+    </div>
+    <footer><button type="button" class="btn" data-close>Cancel</button><button id="rescue-go" type="submit" class="btn pri">Start using it</button></footer>
+  </form>
+</dialog>
+
+<dialog id="arrive-dialog" aria-labelledby="arrive-title">
+  <form id="arrive-form" autocomplete="off">
+    <header><h2 id="arrive-title">Sign in people</h2><button type="button" class="ib" data-close aria-label="Close"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></header>
+    <div class="dlg-b">
+      <label class="of"><span class="fl">Name</span><input id="arrive-name" maxlength="80"></label>
+      <label class="of"><span class="fl">Unit</span><input id="arrive-unit" maxlength="80" placeholder="Stays for the next one"></label>
+      <label class="of"><span class="fl">Phone</span><input id="arrive-phone" maxlength="80" inputmode="tel"></label>
+      <label class="of"><span class="fl">MeshTrail radio</span><select id="arrive-radio"></select></label>
+      <p id="arrive-note" class="warn" role="alert"></p><p id="arrive-done" class="hint" role="status"></p>
+    </div>
+    <footer><button type="button" class="btn" data-close>Done</button><button id="arrive-go" type="submit" class="btn pri">Sign them in</button></footer>
+  </form>
+</dialog>
+
+<dialog id="team-dialog" aria-labelledby="team-title">
+  <form id="team-form" autocomplete="off">
+    <header><h2 id="team-title">New team</h2><button type="button" class="ib" data-close aria-label="Close"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></header>
+    <div class="dlg-b">
+      <label class="of"><span class="fl">Name</span><input id="team-name" maxlength="80"></label>
+      <div class="of"><span class="fl" id="team-who">Who is in it</span><div id="team-people" class="chips" role="group" aria-labelledby="team-who"></div><p id="team-none" class="hint">Nobody is free. Sign in people first.</p></div>
+      <label class="of"><span class="fl">Team lead, the first to call</span><select id="team-leader"></select></label>
+      <label class="of"><span class="fl">Task</span><input id="team-task" maxlength="300" placeholder="North ridge to the lake, both sides of the trail"></label>
+      <p id="team-note" class="warn" role="alert"></p>
+    </div>
+    <footer><button type="button" class="btn" data-close>Cancel</button><button id="team-later" type="submit" class="btn">Save for later</button><button id="team-go" type="submit" class="btn pri">Send out now</button></footer>
+  </form>
+</dialog>
+
+<dialog id="note-dialog" aria-labelledby="note-title" aria-describedby="note-body">
+  <form id="note-form" autocomplete="off">
+    <header><h2 id="note-title"></h2><button type="button" class="ib" data-close aria-label="Close"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></header>
+    <div class="dlg-b"><p id="note-body"></p>
+      <label class="of"><span class="fl" id="note-label"></span><textarea id="note-text" rows="3" maxlength="300"></textarea></label>
+      <p id="note-why" class="warn" role="alert"></p></div>
+    <footer><button type="button" class="btn" data-close>Cancel</button><button id="note-go" type="submit" class="btn pri"></button></footer>
+  </form>
+</dialog>
+
+<dialog id="person-dialog" aria-labelledby="person-title">
+  <form id="person-form" autocomplete="off">
+    <header><h2 id="person-title">Add people</h2><button type="button" class="ib" data-close aria-label="Close"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></header>
+    <div class="dlg-b">
+      <div class="of"><span class="fl" id="person-who">Who</span><div id="person-people" class="chips" role="group" aria-labelledby="person-who"></div>
+        <input id="person-others" aria-label="People without a radio" placeholder="Without a radio: names with commas between"></div>
+      <label class="of"><span class="fl">Visiting until</span><input id="person-until" type="date"></label>
+      <p class="hint">Leave the day empty for someone who lives here. After a visitor's last day you are reminded to remove them.</p>
+      <p id="person-note" class="warn" role="alert"></p>
+    </div>
+    <footer><button type="button" class="btn" data-close>Cancel</button><button id="person-go" type="submit" class="btn pri">Add</button></footer>
+  </form>
+</dialog>
+
+<dialog id="area-dialog" class="big" aria-labelledby="area-title">
+  <header><h2 id="area-title">Home area</h2><button type="button" class="ib" data-close aria-label="Close"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></header>
+  <div class="dlg-b">
+    <p>Click your home on the map, then choose how far around it counts as home.</p>
+    <iframe id="area-frame" title="Map for picking the home area"></iframe>
+    <div id="area-size" class="chips" role="group" aria-label="How far around"></div>
+    <p id="area-note" class="warn" role="alert"></p>
+  </div>
+  <footer><button id="area-remove" type="button" class="btn">Remove it</button><button type="button" class="btn" data-close>Cancel</button><button id="area-save" type="button" class="btn pri">Save</button></footer>
+</dialog>
+
+<dialog id="get-dialog" aria-labelledby="get-title">
+  <form id="get-form" autocomplete="off">
+    <header><h2 id="get-title"></h2><button type="button" class="ib" data-close aria-label="Close"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></header>
+    <div class="dlg-b">
+      <div id="get-new">
+        <div class="field"><div class="fl">Where</div><div class="fc" id="get-around"></div></div>
+        <div id="get-place" class="of" hidden>
+          <label class="lat">Latitude<input id="get-lat" inputmode="text" autocomplete="off" placeholder="-80 to 80"></label>
+          <label class="lat">Longitude<input id="get-lon" inputmode="text" autocomplete="off" placeholder="-180 to 180"></label>
+          <small class="mut">You can paste both at once, as Google Maps gives them.</small>
+        </div>
+        <div class="field"><div class="fl">How far around</div><div class="fc" id="get-far"></div></div>
+        <label class="field"><span class="fl">Name</span><input id="get-name" maxlength="40" placeholder="For example, North ranch"></label>
+      </div>
+      <div class="field sw-f" id="get-streets-row"><div class="fl">Streets and trails</div><div class="fc" id="get-streets"></div></div>
+      <div class="field sw-f"><div class="fl">Satellite pictures<small>United States only. Much larger than the map alone.</small></div><div class="fc" id="get-pictures"></div></div>
+      <div class="field" id="get-detail-row"><div class="fl">Detail<small>The size a dot covers on the ground.</small></div><div class="fc" id="get-detail"></div></div>
+      <div id="get-size"></div>
+      <p id="get-note" class="warn" role="alert"></p>
+      <p class="hint">The server downloads from Protomaps and the U.S. Geological Survey. They can see roughly which area you choose.</p>
+    </div>
+    <footer><button type="button" class="btn" data-close>Cancel</button><button id="get-go" type="submit" class="btn pri"></button></footer>
+  </form>
+</dialog>
+
+<dialog id="map-name-dialog" aria-labelledby="map-name-title">
+  <form id="map-name-form" autocomplete="off">
+    <header><h2 id="map-name-title">Rename the map</h2><button type="button" class="ib" data-close aria-label="Close"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></header>
+    <div class="dlg-b"><label class="of"><span class="fl">Name</span><input id="map-name" maxlength="40"></label><p id="map-name-note" class="warn" role="alert"></p></div>
+    <footer><button type="button" class="btn" data-close>Cancel</button><button type="submit" class="btn pri">Save</button></footer>
+  </form>
+</dialog>
+
+<dialog id="gateway-name-dialog" aria-labelledby="gateway-name-title">
+  <form id="gateway-name-form" autocomplete="off">
+    <header><h2 id="gateway-name-title">Name and note</h2><button type="button" class="ib" data-close aria-label="Close"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></header>
+    <div class="dlg-b">
+      <label class="of"><span class="fl">Name</span><input id="gateway-label" maxlength="40"></label>
+      <label class="of"><span class="fl">Note, such as where it is</span><input id="gateway-note" maxlength="80"></label>
+      <p id="gateway-own" class="mut"></p><p id="gateway-name-why" class="warn" role="alert"></p>
+    </div>
+    <footer><button type="button" class="btn" data-close>Cancel</button><button type="submit" class="btn pri">Save</button></footer>
+  </form>
+</dialog>
+
+<dialog id="gateway-key-dialog" aria-labelledby="gateway-key-title">
+  <header><h2 id="gateway-key-title">Add a Gateway</h2><button type="button" class="ib" data-close aria-label="Close"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></header>
+  <form id="gateway-key-form" autocomplete="off">
+    <div class="dlg-b">
+      <p id="gateway-key-about"></p>
+      <label class="of" id="gateway-key-name-field"><span class="fl">Name</span><input id="gateway-key-name" maxlength="32" placeholder="Such as Workshop"></label>
+      <p class="keynote"><b>Do this where nobody can listen.</b> This page is not encrypted, so somebody on the same Wi-Fi could read the key as it is shown. The server’s own computer is the safest place.</p>
+      <p id="gateway-key-why" class="warn" role="alert"></p>
+    </div>
+    <footer><button type="button" class="btn" data-close>Cancel</button><button id="gateway-key-make" type="submit" class="btn pri">Make the key</button></footer>
+  </form>
+  <div id="gateway-key-made" hidden>
+    <div class="dlg-b">
+      <p class="keynote"><b>This is the only time you see this key.</b> The server does not keep it. If it gets lost, withdraw it and make a new one.</p>
+      <textarea id="gateway-key" class="code" readonly rows="2" spellcheck="false" aria-label="The key"></textarea>
+      <ol class="keysteps"><li>Copy the key into the Gateway’s settings file, on the line <b>gateway_key</b>.</li><li>Download the certificate and put its place on the line <b>server_cert</b>.</li><li>Build the Gateway’s firmware with these settings and load it. The link shows as Secure when it connects.</li></ol>
+      <p class="mut">Whoever has the key can act as this Gateway. The certificate is not a secret.</p>
+    </div>
+    <footer><button type="button" class="btn" data-close>Done</button><button id="gateway-key-certificate" type="button" class="btn">Download the certificate</button><button id="gateway-key-copy" type="button" class="btn pri">Copy the key</button></footer>
+  </div>
+</dialog>
+
+<dialog id="gateway-history" aria-labelledby="gateway-history-title">
+  <header><h2 id="gateway-history-title">Connection history</h2><button type="button" class="ib" data-close aria-label="Close"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></header>
+  <div id="gateway-events" class="dlg-b"></div>
+</dialog>
+
+<dialog id="record" aria-labelledby="record-title">
+  <header><h2 id="record-title">The last 30 days</h2><button type="button" class="ib" data-close aria-label="Close"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></header>
+  <div id="record-list" class="dlg-b"></div>
+</dialog>
+
+<dialog id="announce" aria-labelledby="announce-title">
+  <form id="announce-form">
+    <header><h2 id="announce-title">Send an announcement</h2><button type="button" class="ib" data-close aria-label="Close"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></header>
+    <div class="dlg-b">
+      <div class="field"><span class="fl">Send to</span><div class="fc" id="announce-to"></div></div>
+      <label class="field"><span class="fl">Message</span><textarea id="announce-text" rows="3" required placeholder="One short message to several groups"></textarea></label>
+      <p id="announce-note" class="hint" role="status"></p>
+    </div>
+    <footer><button type="button" class="btn" data-close>Cancel</button><button id="announce-go" type="submit" class="btn pri">Send announcement</button></footer>
+  </form>
+</dialog>
+
+<dialog id="invite" aria-labelledby="invite-title">
+  <header><h2 id="invite-title">Invite</h2><button type="button" class="ib" data-close aria-label="Close"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></header>
+  <div class="dlg-b">
+    <div id="invite-live">
+      <div class="qrw"><canvas id="qr" role="img" aria-label="Invite QR code"></canvas><div>
+        <p>Bring their radio within range of the Gateway. Then scan this with the MeshTrail app on their phone, and confirm there.</p>
+        <p class="left"><b id="invite-left"></b></p></div></div>
+      <textarea id="invite-text" class="code" readonly rows="3" aria-label="Invite text"></textarea>
+    </div>
+    <p id="invite-note" role="status" aria-live="polite"></p>
+  </div>
+  <footer><button id="invite-close" class="btn" type="button" data-close>Close</button><button id="invite-again" class="btn pri" type="button" hidden>Make a new invite</button><button id="invite-copy" class="btn pri" type="button" autofocus>Copy invite text</button></footer>
+</dialog>
+
+<dialog id="confirm" aria-labelledby="confirm-title" aria-describedby="confirm-body">
+  <header><h2 id="confirm-title"></h2></header>
+  <div class="dlg-b"><p id="confirm-body"></p></div>
+  <footer><button id="confirm-no" class="btn" type="button">Cancel</button><button id="confirm-yes" class="btn pri" type="button"></button></footer>
+</dialog>
+<script src="/vendor/qrcode-generator-2.0.4.js"></script>
+<script src="/bars.js"></script>
+<div id="paper"></div>
+<script src="/board.js"></script>
+<script src="/home.js"></script>
+<script src="/search.js"></script>
+<script src="/maps.js"></script>
+<script src="/gateways.js"></script>
+<script src="/firmware.js"></script>
+<script src="/admin.js"></script>
+</body>
+</html>

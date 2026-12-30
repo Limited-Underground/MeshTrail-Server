@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer">
+<title>MeshTrail Server map</title>
+<link rel="stylesheet" href="/vendor/maplibre-gl-5.0.1.css">
+<link rel="stylesheet" href="/map.css">
+</head>
+<body>
+<div class="screen">
+  <header class="top">
+    <svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><path d="M4 25 12 9l5 9 3-5 8 12z"/><path class="lw" d="M16 5.500a8 8 0 0 1 8 5M16 1.500a12 12 0 0 1 11.500 8"/></svg>
+    <h1>MeshTrail</h1><span class="base">Public view</span>
+    <p id="uptime" class="uptime" hidden></p>
+    <a class="btn main" href="/admin.html">Sign in</a>
+  </header>
+  <div id="bars"></div>
+  <section id="home" class="home" aria-label="Who is home" hidden></section>
+  <section class="mapside" aria-label="Map">
+    <div id="workspace" hidden><div id="map" role="region" aria-label="Offline map"></div></div>
+    <p id="status" class="status" role="status" aria-live="polite">Loading the map…</p>
+  </section>
+  <aside class="side">
+    <h2 class="pt">People</h2>
+    <ul id="people" class="people"></ul>
+    <p id="people-empty" class="people-empty">No positions yet. People show here when they share their position in a group that may show on this map.</p>
+    <form id="login" hidden>
+      <h2>Sign in</h2>
+      <label>Username <input id="username" autocomplete="username" required maxlength="64"></label>
+      <label>Password <input id="password" type="password" autocomplete="current-password" required></label>
+      <button type="submit" class="btn main">Sign in</button>
+    </form>
+    <div class="credit">
+      <h2>This map</h2>
+      <p id="gateway" class="gateway" role="status">Checking the Gateway…</p>
+      <p>Stored on the server, so it works without the internet. Your phone or laptop must be on the same Wi-Fi.</p>
+      <p id="package-info" class="area"></p>
+      <p>Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>, Protomaps. Landcover © <a href="https://esa-worldcover.org/en/data-access" target="_blank" rel="noopener noreferrer">ESA WorldCover</a>, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>. Satellite pictures: U.S. Geological Survey, National Geospatial Program. Map detail and location are approximate.</p>
+      <p id="page-links"><a href="/#console">Server details</a></p>
+      <button id="signout" type="button" class="btn" hidden>Sign out</button>
+    </div>
+  </aside>
+</div>
+<script src="/vendor/maplibre-gl-5.0.1.js"></script>
+<script src="/vendor/pmtiles-4.2.1.js"></script>
+<script src="/bars.js"></script>
+<script src="/wall.js"></script>
+<script src="/map.js"></script>
+</body>
+</html>

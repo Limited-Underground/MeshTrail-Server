@@ -1,0 +1,487 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Limited Underground Trail Server — Development Console</title>
+    <script data-front-page>
+      // The map is the front page, on the Wi-Fi and on the server's own screen:
+      // the kiosk's #kiosk goes with it (map.js keeps the kiosk heartbeat).
+      // #console opens this console on purpose.
+      if (window.location.hash !== "#console") window.location.replace(window.location.hash === "#kiosk" ? "/map.html#kiosk" : "/map.html");
+    </script>
+    <style>
+      :root {
+        color-scheme: dark;
+        font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        --background: #07110d;
+        --panel: #0e1d17;
+        --panel-raised: #13271f;
+        --line: #29483b;
+        --text: #f0f7f3;
+        --muted: #9bb7aa;
+        --mint: #78e6ad;
+        --amber: #ffd17a;
+        --red: #ff9c91;
+      }
+
+      * { box-sizing: border-box; }
+      body { min-height: 100vh; margin: 0; background: radial-gradient(circle at 88% 5%, #173e2d 0, transparent 34rem), var(--background); color: var(--text); }
+      button { font: inherit; }
+      .shell { width: min(74rem, calc(100% - 2rem)); margin: 0 auto; padding: 1.25rem 0 2.5rem; }
+      header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.75rem 0 1.4rem; border-bottom: 1px solid var(--line); }
+      .brand { display: flex; align-items: center; gap: 0.8rem; }
+      .monogram { display: grid; width: 2.7rem; height: 2.7rem; place-items: center; border: 1px solid #4b7b67; border-radius: 0.75rem; background: #173a2d; color: var(--mint); font-weight: 850; letter-spacing: -0.04em; }
+      .brand strong, .brand span { display: block; }
+      .brand strong { font-size: 0.95rem; letter-spacing: 0.08em; text-transform: uppercase; }
+      .brand span { margin-top: 0.2rem; color: var(--muted); font-size: 0.8rem; }
+      .mode { border: 1px solid #765d2e; border-radius: 999px; background: #2b2415; color: var(--amber); padding: 0.45rem 0.75rem; font-size: 0.78rem; font-weight: 800; letter-spacing: 0.06em; }
+      main { padding-top: 2rem; }
+      .intro { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 1.5rem; }
+      .eyebrow { margin: 0 0 0.65rem; color: var(--mint); font-size: 0.78rem; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; }
+      h1 { max-width: 45rem; margin: 0; font-size: clamp(2rem, 5vw, 4.6rem); line-height: 0.98; letter-spacing: -0.055em; }
+      .lede { max-width: 46rem; margin: 1rem 0 0; color: var(--muted); font-size: 1rem; line-height: 1.65; }
+      #refresh { min-height: 2.8rem; border: 1px solid var(--mint); border-radius: 0.7rem; background: var(--mint); color: #06110c; padding: 0.7rem 1rem; font-weight: 850; cursor: pointer; }
+      #refresh:hover { background: #9af0c4; }
+      #refresh:focus-visible { outline: 3px solid #ffffff; outline-offset: 3px; }
+      #refresh:disabled { cursor: wait; opacity: 0.65; }
+      .status-banner { display: flex; align-items: center; gap: 0.7rem; margin-top: 1.7rem; border: 1px solid var(--line); border-radius: 0.8rem; background: #0a1712; padding: 0.85rem 1rem; color: var(--muted); }
+      .status-banner i { width: 0.7rem; height: 0.7rem; border-radius: 50%; background: #82958c; box-shadow: 0 0 0 0.28rem #82958c22; }
+      .status-banner.available i { background: var(--mint); box-shadow: 0 0 0 0.28rem #78e6ad22; }
+      .status-banner.unavailable i { background: var(--red); box-shadow: 0 0 0 0.28rem #ff9c9122; }
+      .status-banner strong { color: var(--text); }
+      .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: 0.8rem; margin-top: 0.8rem; }
+      .card { min-height: 9.5rem; border: 1px solid var(--line); border-radius: 0.9rem; background: linear-gradient(145deg, var(--panel-raised), var(--panel)); padding: 1.1rem; }
+      .card span, .card strong, .card small { display: block; }
+      .card span { color: var(--muted); font-size: 0.72rem; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; }
+      .card strong { margin-top: 1.1rem; font-size: 1.25rem; overflow-wrap: anywhere; }
+      .card small { margin-top: 0.45rem; color: var(--muted); font-size: 0.82rem; line-height: 1.45; }
+      .good { color: var(--mint); }
+      .caution { color: var(--amber); }
+      .boundary { margin-top: 0.8rem; border: 1px solid #765d2e; border-radius: 0.9rem; background: #241f13; padding: 1rem 1.1rem; }
+      .boundary strong { color: var(--amber); }
+      .boundary p { margin: 0.45rem 0 0; color: #d8c69d; line-height: 1.55; }
+      .notes-workspace { display: grid; grid-template-columns: minmax(18rem, 0.8fr) minmax(22rem, 1.2fr); gap: 0.8rem; margin-top: 0.8rem; }
+      .notes-panel { border: 1px solid var(--line); border-radius: 0.9rem; background: linear-gradient(145deg, var(--panel-raised), var(--panel)); padding: 1.1rem; }
+      .notes-panel h2 { margin: 0; font-size: 1.35rem; }
+      .notes-panel > p { margin: 0.45rem 0 1rem; color: var(--muted); line-height: 1.5; }
+      .note-form, .admin-auth-form { display: grid; gap: 0.8rem; }
+      .admin-auth-form { margin: 1rem 0; border-bottom: 1px solid var(--line); padding-bottom: 1rem; }
+      .note-form label, .admin-auth-form label { display: grid; gap: 0.35rem; color: var(--muted); font-size: 0.9rem; font-weight: 700; }
+      .note-form input, .note-form select, .note-form textarea, .admin-auth-form input { width: 100%; border: 1px solid #406452; border-radius: 0.6rem; background: #07140f; color: var(--text); padding: 0.7rem 0.75rem; font: inherit; }
+      .note-form textarea { min-height: 6rem; resize: vertical; }
+      .note-form input:focus-visible, .note-form select:focus-visible, .note-form textarea:focus-visible, .note-form button:focus-visible, .admin-auth-form input:focus-visible, .admin-auth-form button:focus-visible, #refresh-notes:focus-visible { outline: 3px solid #ffffff; outline-offset: 2px; }
+      .note-actions, .notes-heading { display: flex; align-items: center; justify-content: space-between; gap: 0.7rem; }
+      .note-actions button, .admin-auth-form button, #refresh-notes { min-height: 2.5rem; border: 1px solid #4b7b67; border-radius: 0.6rem; background: #173a2d; color: var(--text); padding: 0.55rem 0.8rem; font-weight: 800; cursor: pointer; }
+      .note-actions button[type="submit"] { border-color: var(--mint); background: var(--mint); color: #06110c; }
+      .note-actions button:disabled, #refresh-notes:disabled { cursor: wait; opacity: 0.65; }
+      .note-result { min-height: 1.5rem; margin: 0; color: var(--muted); font-size: 0.88rem; }
+      .note-result.good { color: var(--mint); }
+      .note-result.caution { color: var(--amber); }
+      .notes-list { display: grid; gap: 0.65rem; margin: 1rem 0 0; padding: 0; list-style: none; }
+      .notes-list li { border: 1px solid #29483b; border-radius: 0.7rem; background: #091710; padding: 0.85rem; }
+      .notes-list strong, .notes-list span, .notes-list small { display: block; }
+      .notes-list span { margin-top: 0.35rem; color: var(--muted); line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+      .notes-list small { margin-top: 0.55rem; color: #789486; }
+      .notes-empty { color: var(--muted); }
+      footer { display: flex; justify-content: space-between; gap: 1rem; margin-top: 1.2rem; color: #789486; font-size: 0.78rem; }
+      code { color: #b8f3d4; }
+
+      @media (max-width: 850px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+      @media (max-width: 560px) {
+        .shell { width: min(100% - 1.2rem, 74rem); }
+        header, footer { align-items: stretch; flex-direction: column; }
+        .intro { display: flex; align-items: stretch; flex-direction: column; }
+        .grid { grid-template-columns: 1fr; }
+        .notes-workspace { grid-template-columns: 1fr; }
+        .card { min-height: auto; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="shell">
+      <header>
+        <div class="brand">
+          <span class="monogram" aria-hidden="true">LU</span>
+          <div><strong>Limited Underground</strong><span>Trail Server development console</span></div>
+        </div>
+        <span class="mode">TEST MODE · NOT OPERATIONAL</span>
+      </header>
+
+      <main>
+        <section class="intro" aria-labelledby="page-title">
+          <div>
+            <p class="eyebrow">Live local service</p>
+            <h1 id="page-title">Trail Server is ready for interaction.</h1>
+            <p class="lede">This console reads the actual service running on this Debian VM. Use it to verify the application boundary while radio, storage, accounts, and field functions remain disconnected.</p>
+          </div>
+          <button id="refresh" type="button">Check live service</button>
+        </section>
+
+        <div id="status" class="status-banner" role="status" aria-live="polite">
+          <i aria-hidden="true"></i><span><strong>Checking the local API…</strong></span>
+        </div>
+
+        <section class="grid" aria-label="Live service status">
+          <article class="card"><span>Application</span><strong id="service">Checking…</strong><small>Actual response from <code>/api/health</code></small></article>
+          <article class="card"><span>Instance</span><strong id="instance">Checking…</strong><small>Configured development-service identity</small></article>
+          <article class="card"><span>Host status</span><strong id="host-state">Checking…</strong><small>Service process and Caddy route</small></article>
+          <article class="card"><span>Database</span><strong id="database-state">Checking…</strong><small id="database-detail">Persistent schema status</small></article>
+          <article class="card"><span>Radio gateway</span><strong id="radio-state">Checking…</strong><small id="radio-reason">No hardware authority granted</small></article>
+        </section>
+
+        <section class="boundary" aria-label="Current development boundary">
+          <strong id="operational-boundary">Not operational</strong>
+          <p><strong>This is not an operational Trail Server.</strong> Local prototype storage is available, but no live radio, delivery queue, map feed, account system, or field deployment is connected. A green result does not mean messages or safety alerts can be delivered.</p>
+        </section>
+
+        <section class="notes-workspace" aria-labelledby="operator-notes-title">
+          <div class="notes-panel">
+            <p class="eyebrow">Durable local interaction</p>
+            <h2 id="operator-notes-title">Operator notes</h2>
+            <p>Stored on this server. Not transmitted to Trail devices. Administrator access is required, but this HTTP trusted-LAN prototype does not protect credentials from network interception. Do not enter personal, emergency, or sensitive information.</p>
+            <form id="admin-auth-form" class="admin-auth-form">
+              <label>Administrator access token
+                <input id="admin-token" name="adminToken" type="password" minlength="64" maxlength="64" pattern="[0-9a-f]{64}" required autocomplete="off" spellcheck="false" aria-describedby="admin-auth-result" />
+              </label>
+              <div class="note-actions"><button type="submit">Unlock notes</button><button id="clear-admin-token" type="button">Lock notes</button></div>
+              <p id="admin-auth-result" class="note-result" role="status" aria-live="polite">Enter the server administrator token. It is held only in this page's memory and cleared from the field after submission.</p>
+            </form>
+            <form id="note-form" class="note-form">
+              <label>Category
+                <select id="note-category" name="category">
+                  <option value="general">General</option>
+                  <option value="trail_condition">Trail condition</option>
+                  <option value="maintenance">Maintenance</option>
+                </select>
+              </label>
+              <label>Summary
+                <input id="note-summary" name="summary" maxlength="160" required autocomplete="off" placeholder="Short local test note" />
+              </label>
+              <label>Details (optional)
+                <textarea id="note-details" name="details" maxlength="1000" placeholder="Additional non-sensitive details"></textarea>
+              </label>
+              <div class="note-actions">
+                <button id="reset-note" type="button">Reset draft</button>
+                <button id="save-note" type="submit">Store note</button>
+              </div>
+              <p id="note-result" class="note-result" role="status" aria-live="polite">Ready for a local prototype note.</p>
+            </form>
+          </div>
+          <div class="notes-panel">
+            <div class="notes-heading"><h2>Recent notes</h2><button id="refresh-notes" type="button">Refresh</button></div>
+            <ol id="notes-list" class="notes-list" aria-live="polite"><li class="notes-empty">Loading stored notes…</li></ol>
+          </div>
+        </section>
+      </main>
+
+      <footer><span>Host-only development access</span><span id="checked-at">Not checked yet</span></footer>
+    </div>
+
+    <script>
+      const elements = {
+        refresh: document.querySelector("#refresh"),
+        status: document.querySelector("#status"),
+        service: document.querySelector("#service"),
+        instance: document.querySelector("#instance"),
+        hostState: document.querySelector("#host-state"),
+        databaseState: document.querySelector("#database-state"),
+        databaseDetail: document.querySelector("#database-detail"),
+        radioState: document.querySelector("#radio-state"),
+        radioReason: document.querySelector("#radio-reason"),
+        boundary: document.querySelector("#operational-boundary"),
+        checkedAt: document.querySelector("#checked-at"),
+        adminAuthForm: document.querySelector("#admin-auth-form"),
+        adminToken: document.querySelector("#admin-token"),
+        clearAdminToken: document.querySelector("#clear-admin-token"),
+        adminAuthResult: document.querySelector("#admin-auth-result"),
+        noteForm: document.querySelector("#note-form"),
+        noteCategory: document.querySelector("#note-category"),
+        noteSummary: document.querySelector("#note-summary"),
+        noteDetails: document.querySelector("#note-details"),
+        noteResult: document.querySelector("#note-result"),
+        saveNote: document.querySelector("#save-note"),
+        resetNote: document.querySelector("#reset-note"),
+        refreshNotes: document.querySelector("#refresh-notes"),
+        notesList: document.querySelector("#notes-list"),
+      };
+
+      let pendingIdempotencyKey = null;
+      let adminToken = null;
+      let startupRetriesRemaining = 5;
+      let healthRetryTimer;
+      // The launcher watches this window only. Other console tabs keep their
+      // original startup retry budget and manual refresh behavior.
+      const kiosk = window.location.hash === "#kiosk";
+      let renderedChecks = 0;
+
+      function setText(element, value) { element.textContent = value; }
+
+      function validateHealth(value) {
+        return value
+          && typeof value === "object"
+          && typeof value.service === "string"
+          && typeof value.instance === "string"
+          && typeof value.status === "string"
+          && typeof value.operational === "boolean"
+          && value.database
+          && typeof value.database.status === "string"
+          && (value.database.schemaVersion === null || Number.isInteger(value.database.schemaVersion))
+          && (value.database.startupCount === null || Number.isInteger(value.database.startupCount))
+          && typeof value.database.reason === "string"
+          && value.radio
+          && typeof value.radio.status === "string"
+          && typeof value.radio.reason === "string";
+      }
+
+      function showUnavailable(message) {
+        elements.status.className = "status-banner unavailable";
+        elements.status.querySelector("strong").textContent = "API unavailable";
+        setText(elements.service, "Unavailable");
+        setText(elements.instance, "Unavailable");
+        setText(elements.hostState, "Unavailable");
+        setText(elements.databaseState, "Unknown");
+        setText(elements.databaseDetail, "Database status could not be verified");
+        setText(elements.radioState, "Unknown");
+        setText(elements.radioReason, message);
+        setText(elements.boundary, "Not operational · API unavailable");
+        elements.boundary.className = "caution";
+      }
+
+      async function checkService() {
+        if (elements.refresh.disabled) return;
+        window.clearTimeout(healthRetryTimer);
+        elements.refresh.disabled = true;
+        elements.status.className = "status-banner";
+        elements.status.querySelector("strong").textContent = "Checking the local API…";
+        const controller = new AbortController();
+        const timeout = window.setTimeout(() => controller.abort(), 5000);
+        let retryDelay = kiosk ? 15000 : 0;
+
+        try {
+          const response = await fetch("/api/health", { cache: "no-store", signal: controller.signal });
+          if (!response.ok) throw new Error(`HTTP ${response.status}`);
+          const health = await response.json();
+          if (!validateHealth(health)) throw new Error("Malformed health response");
+
+          startupRetriesRemaining = 0;
+          elements.status.className = "status-banner available";
+          elements.status.querySelector("strong").textContent = "Live API connected";
+          setText(elements.service, health.service);
+          setText(elements.instance, health.instance);
+          setText(elements.hostState, health.status);
+          setText(elements.databaseState, health.database.status);
+          setText(
+            elements.databaseDetail,
+            health.database.status === "ready"
+              ? `Schema v${health.database.schemaVersion} · ${health.database.startupCount} recorded app starts`
+              : health.database.reason,
+          );
+          setText(elements.radioState, health.radio.status);
+          setText(elements.radioReason, health.radio.reason);
+          setText(elements.boundary, health.operational ? "Operational claim received — review required" : "Not operational · development service only");
+          elements.boundary.className = health.operational ? "caution" : "good";
+        } catch (error) {
+          showUnavailable(error && error.name === "AbortError" ? "Health request timed out" : "Health response could not be verified");
+          if (startupRetriesRemaining > 0) {
+            startupRetriesRemaining--;
+            retryDelay = 5000;
+          }
+        } finally {
+          window.clearTimeout(timeout);
+          setText(elements.checkedAt, `Last checked ${new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit", second: "2-digit" })}`);
+          elements.refresh.disabled = false;
+          // A rendered outage is a working page. Keep checking the API
+          // without reloading it or discarding a draft or its retry key.
+          if (retryDelay) healthRetryTimer = window.setTimeout(checkService, retryDelay);
+          if (kiosk && document.visibilityState === "visible") {
+            window.requestAnimationFrame(() => {
+              if (document.visibilityState === "visible" && elements.status.getClientRects().length) {
+                document.title = "MeshTrail Server TSK-" + ++renderedChecks;
+              }
+            });
+          }
+        }
+      }
+
+      function noteErrorMessage(code) {
+        const messages = {
+          writes_disabled: "Note storage is disabled on this server.",
+          storage_unavailable: "Local note storage is unavailable.",
+          idempotency_conflict: "This retry key was already used for different content. Reset the draft before trying again.",
+          invalid_category: "Choose an available category.",
+          invalid_summary: "Enter a summary using 1–160 characters without control characters.",
+          invalid_details: "Details must use no more than 1,000 characters without control characters.",
+          request_too_large: "The note is too large.",
+        };
+        return messages[code] || "The note request was not accepted.";
+      }
+
+      function renderNotes(notes) {
+        elements.notesList.replaceChildren();
+        if (!Array.isArray(notes) || notes.length === 0) {
+          const empty = document.createElement("li");
+          empty.className = "notes-empty";
+          empty.textContent = "No operator notes are stored yet.";
+          elements.notesList.append(empty);
+          return;
+        }
+
+        for (const note of notes) {
+          const item = document.createElement("li");
+          const title = document.createElement("strong");
+          const details = document.createElement("span");
+          const meta = document.createElement("small");
+          title.textContent = typeof note.summary === "string" ? note.summary : "Invalid note response";
+          details.textContent = typeof note.details === "string" ? note.details : "No additional details";
+          const category = typeof note.category === "string" ? note.category.replace("_", " ") : "unknown";
+          const recorded = typeof note.recordedAtUtc === "string" ? new Date(note.recordedAtUtc) : null;
+          meta.textContent = `${category} · ${recorded && !Number.isNaN(recorded.valueOf()) ? recorded.toLocaleString() : "time unavailable"}`;
+          item.append(title, details, meta);
+          elements.notesList.append(item);
+        }
+      }
+
+      function adminHeaders(additional = {}) {
+        return adminToken
+          ? { ...additional, Authorization: `Bearer ${adminToken}` }
+          : additional;
+      }
+
+      function createIdempotencyKey() {
+        const bytes = new Uint8Array(16);
+        crypto.getRandomValues(bytes);
+        bytes[6] = (bytes[6] & 0x0f) | 0x40;
+        bytes[8] = (bytes[8] & 0x3f) | 0x80;
+        const hex = Array.from(bytes, (value) => value.toString(16).padStart(2, "0"));
+        return `${hex.slice(0, 4).join("")}-${hex.slice(4, 6).join("")}-${hex.slice(6, 8).join("")}-${hex.slice(8, 10).join("")}-${hex.slice(10).join("")}`;
+      }
+
+      function lockNotes(message = "Administrator access is locked.") {
+        adminToken = null;
+        elements.adminToken.value = "";
+        elements.adminAuthResult.className = "note-result caution";
+        elements.adminAuthResult.textContent = message;
+        renderNotes([]);
+        elements.notesList.firstElementChild.textContent = "Unlock administrator access to load stored notes.";
+      }
+
+      async function unlockNotes(event) {
+        event.preventDefault();
+        const candidate = elements.adminToken.value;
+        if (!/^[0-9a-f]{64}$/.test(candidate)) {
+          lockNotes("Enter the exact 64-character lowercase hexadecimal administrator token.");
+          return;
+        }
+
+        adminToken = candidate;
+        elements.adminToken.value = "";
+        await loadNotes();
+      }
+
+      async function loadNotes() {
+        if (!adminToken) {
+          lockNotes();
+          return;
+        }
+        elements.refreshNotes.disabled = true;
+        try {
+          const response = await fetch("/api/admin/v1/operator-notes?limit=25", {
+            cache: "no-store",
+            headers: adminHeaders(),
+          });
+          if (response.status === 401) {
+            lockNotes("Administrator token was not accepted. Access is locked.");
+            return;
+          }
+          if (response.status === 429) {
+            lockNotes(`Too many wrong tokens from this device. Try again in ${response.headers.get("Retry-After")} seconds.`);
+            return;
+          }
+          if (!response.ok) throw new Error(`HTTP ${response.status}`);
+          renderNotes(await response.json());
+          elements.adminAuthResult.className = "note-result good";
+          elements.adminAuthResult.textContent = "Administrator access unlocked for this page only.";
+        } catch {
+          renderNotes([]);
+          elements.notesList.firstElementChild.textContent = "Stored notes could not be loaded.";
+        } finally {
+          elements.refreshNotes.disabled = false;
+        }
+      }
+
+      function resetDraft() {
+        pendingIdempotencyKey = null;
+        elements.noteForm.reset();
+        elements.noteResult.className = "note-result";
+        elements.noteResult.textContent = "Ready for a local prototype note.";
+      }
+
+      async function storeNote(event) {
+        event.preventDefault();
+        if (!adminToken) {
+          lockNotes("Unlock administrator access before storing a note.");
+          elements.adminToken.focus();
+          return;
+        }
+        try {
+          pendingIdempotencyKey ||= createIdempotencyKey();
+        } catch {
+          elements.noteResult.className = "note-result caution";
+          elements.noteResult.textContent = "This browser could not create a safe retry key. The note was not sent.";
+          return;
+        }
+        elements.saveNote.disabled = true;
+        elements.noteResult.className = "note-result";
+        elements.noteResult.textContent = "Storing note…";
+
+        try {
+          const response = await fetch("/api/admin/v1/operator-notes", {
+            method: "POST",
+            cache: "no-store",
+            headers: adminHeaders({
+              "Content-Type": "application/json",
+              "X-Trail-Prototype-Request": "1",
+            }),
+            body: JSON.stringify({
+              idempotencyKey: pendingIdempotencyKey,
+              category: elements.noteCategory.value,
+              summary: elements.noteSummary.value,
+              details: elements.noteDetails.value,
+            }),
+          });
+          const body = await response.json().catch(() => ({}));
+          if (response.status === 401) {
+            lockNotes("Administrator token was not accepted. Access is locked.");
+            return;
+          }
+          if (!response.ok) {
+            elements.noteResult.className = "note-result caution";
+            elements.noteResult.textContent = noteErrorMessage(body.code);
+            return;
+          }
+
+          pendingIdempotencyKey = null;
+          elements.noteForm.reset();
+          elements.noteResult.className = "note-result good";
+          elements.noteResult.textContent = response.status === 201 ? "Note stored on this server." : "Existing note confirmed; no duplicate was created.";
+          await loadNotes();
+        } catch {
+          elements.noteResult.className = "note-result caution";
+          elements.noteResult.textContent = "The result is uncertain. Use Store note again to retry safely with the same key.";
+        } finally {
+          elements.saveNote.disabled = false;
+        }
+      }
+
+      elements.refresh.addEventListener("click", checkService);
+      elements.adminAuthForm.addEventListener("submit", unlockNotes);
+      elements.clearAdminToken.addEventListener("click", () => lockNotes());
+      elements.noteForm.addEventListener("submit", storeNote);
+      elements.resetNote.addEventListener("click", resetDraft);
+      elements.refreshNotes.addEventListener("click", loadNotes);
+      checkService();
+      loadNotes();
+    </script>
+  </body>
+</html>

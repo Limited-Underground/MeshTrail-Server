@@ -1,0 +1,21 @@
+# Passes the Gateways' TLS port on to the server's container as it is. The container itself opens no port to the
+# network, so the firewall decides here as for the others. It cannot read what passes: the TLS ends in the server.
+[Unit]
+Description=MeshTrail Server: passes on the Gateways' secure link
+Requires=trail-server-gateway-tls.socket
+After=network.target trail-server-gateway-tls.socket
+
+[Service]
+Type=notify
+ExecStart=/usr/lib/systemd/systemd-socket-proxyd --connections-max=512 127.0.0.1:5443
+# Each connection takes six.
+LimitNOFILE=8192
+DynamicUser=yes
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+MemoryDenyWriteExecute=yes

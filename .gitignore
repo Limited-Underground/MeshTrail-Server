@@ -1,0 +1,10 @@
+/node_modules/
+**/bin/
+**/obj/
+*.pem
+*.pmtiles
+.env*
+/admin-code.txt
+/deploy/host/profile.env
+npm-debug.log*
+.DS_Store

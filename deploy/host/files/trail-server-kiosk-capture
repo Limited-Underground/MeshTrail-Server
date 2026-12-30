@@ -1,0 +1,125 @@
+#!/usr/bin/env bash
+# Read-only evidence capture for a blank kiosk.
+# Run as the administrator from a text console (Ctrl+Alt+F2) before rebooting
+# or restarting services:  trail-server-kiosk-capture
+# It writes one private file and prints its path on the "Saved" line. Journal
+# and display-log lines keep only times and fixed event categories, because
+# message text and process arguments can contain private data.
+set -u
+umask 077
+export LC_ALL=C
+sudo -v || exit 1
+out=$(mktemp -- "$HOME/trail-server-kiosk.XXXXXX.log") ||
+  out=$(mktemp -- /dev/shm/trail-server-kiosk.XXXXXX.log) || exit 1
+
+# Keep time and event category. Journal messages can contain private text.
+events() {
+  awk '
+    {
+      msg=tolower($0)
+      if (match($0, /^\[[[:space:]+]*[0-9]+([.][0-9]+)?s?\]/))
+        when=substr($0,RSTART,RLENGTH)
+      else
+        when="[time unavailable]"
+      if (msg ~ /no space left|disk quota|read-only file system/) what="storage write failure"
+      else if (msg ~ /no screens found|no display|cannot open display|failed to start x|fatal server error/) what="display start failure"
+      else if (msg ~ /processsingleton|singletonlock|profile.*(in use|locked)/) what="Chromium profile locked"
+      else if (msg ~ /failed.*(gpu|drm)|gpu.*(failed|crash)/) what="graphics process failure"
+      else if (msg ~ /stale chromium profile lock/) what="launcher cleared stale profile lock"
+      else if (msg ~ /another kiosk launcher/) what="duplicate launcher exited"
+      else if (msg ~ /chromium exited quickly/) what="browser exiting quickly"
+      else if (msg ~ /wait.*(local|kiosk|caddy).*(page|http)|wait.*page/) what="launcher waiting for page"
+      else if (msg ~ /(local|kiosk|caddy).*page.*(reachable|available|ready)/) what="launcher found page"
+      else if (msg ~ /chromium.*(exit|retry)|browser.*(exit|retry)/) what="launcher restarting browser"
+      else if (msg ~ /connection refused|upstream|dial tcp|bad gateway/) what="upstream connection event"
+      else if (msg ~ /session opened|session started/) what="session opened"
+      else if (msg ~ /session closed|session stopped/) what="session closed"
+      else if (msg ~ /autologin.*(failed|failure)|authentication failure/) what="autologin failure"
+      else if (msg ~ /failed|failure|error|segfault|coredump/) what="other failure"
+      else if (msg ~ /starting|launching/) what="starting"
+      else if (msg ~ /started|ready/) what="started or ready"
+      else if (msg ~ /stop|exit/) what="stopped or exited"
+      else what="other event"
+      print when, what
+    }
+    END { if (!NR) print "No matching entries." }
+  '
+}
+boot_events() {
+  local boot=$1
+  shift
+  sudo -n journalctl --boot="$boot" --no-pager --no-hostname \
+    --output=short-monotonic -n 100 "$@" 2>&1 | events
+  local -a codes=("${PIPESTATUS[@]}")
+  if (( codes[0] != 0 || codes[1] != 0 )); then
+    printf 'Journal unavailable for boot %s, or journal access failed.\n' "$boot"
+  fi
+}
+http_status() {
+  local status code=0
+  status=$(curl -q --noproxy '*' -s --max-time 3 -o /dev/null \
+    -w '%{http_code}' "$2") || code=$?
+  printf '%s HTTP %s, curl exit %s\n' "$1" "$status" "$code"
+}
+
+if {
+  printf 'MeshTrail Server kiosk evidence\n'
+  date --iso-8601=seconds
+  printf '\nCurrent graphical and service state\n'
+  systemctl get-default
+  systemctl --failed --plain --no-legend --no-pager | awk '{print $1,$2,$3,$4}'
+  systemctl show display-manager.service lightdm.service caddy.service \
+    docker.service trail-server-kiosk.service --no-pager \
+    -p Id -p LoadState -p ActiveState -p SubState -p Result -p MainPID \
+    -p ExecMainStatus -p InactiveExitTimestampMonotonic -p ActiveEnterTimestampMonotonic
+  loginctl show-seat seat0 --no-pager -p CanGraphical -p ActiveSession -p Sessions
+  printf '\nDisplay and kiosk processes (PID PPID TTY STATE COMMAND)\n'
+  ps -eo pid,ppid,tty,stat,comm | awk 'NR==1 || $5 ~ /^(Xorg|Xwayland|lightdm|openbox|chromium|trail-server-ki)/'
+  for f in /etc/lightdm/lightdm.conf.d/50-trail-server.conf \
+    /home/trailkiosk/.config/openbox/autostart /usr/local/libexec/trail-server-kiosk; do
+    sudo -n stat -c '%F %a %U:%G %y %n' -- "$f"
+  done
+
+  printf '\nLoopback HTTP now (status only)\n'
+  http_status 'Caddy page' http://127.0.0.1/
+  http_status 'Caddy API' http://127.0.0.1/api/health
+  http_status 'Direct API' http://127.0.0.1:5080/api/health
+
+  printf '\nAvailable journal boots\n'
+  sudo -n journalctl --list-boots --no-pager | tail -n 5
+  for boot in 0 -1; do
+    printf '\nBoot %s LightDM and display-manager journal\n' "$boot"
+    boot_events "$boot" -u lightdm.service -u display-manager.service
+    printf '\nBoot %s Openbox, Chromium and kiosk launcher journal\n' "$boot"
+    boot_events "$boot" SYSLOG_IDENTIFIER=trail-server-kiosk + \
+      _SYSTEMD_UNIT=trail-server-kiosk.service + _COMM=openbox + _COMM=chromium + _COMM=Xorg
+    printf '\nBoot %s Caddy and Docker journal\n' "$boot"
+    boot_events "$boot" -u caddy.service -u docker.service
+  done
+  for log in /var/log/lightdm/lightdm.log /var/log/lightdm/lightdm.log.old \
+    /var/log/lightdm/x-0.log /var/log/lightdm/x-0.log.old \
+    /home/trailkiosk/.xsession-errors /home/trailkiosk/.xsession-errors.old; do
+    printf '\nLocal display log %s (last session or rotation)\n' "$log"
+    if sudo -n test -r "$log"; then
+      sudo -n tail -n 50 -- "$log" | events
+    else
+      printf 'Absent or unreadable.\n'
+    fi
+  done
+
+  printf '\nDisk space and inodes\n'
+  df -hP / /var /home /tmp
+  df -iP / /var /home /tmp
+  printf '\nDisplay and service package versions\n'
+  dpkg-query -W -f='${Package}\t${Version}\t${db:Status-Status}\n' \
+    lightdm openbox chromium xserver-xorg-core caddy docker.io
+  printf '\nRecent package changes (oldest to newest)\n'
+  mapfile -t apt_logs < <(printf '%s\n' /var/log/apt/history.log* | sort -Vr)
+  sudo -n zgrep -hE '^(Start-Date|Install|Upgrade|Remove|Purge|End-Date):' "${apt_logs[@]}" |
+    tail -n 24
+} 2>&1 | tee -- "$out" >/dev/null; then
+  printf 'Saved %s\n' "$out"
+else
+  printf 'Capture incomplete. Keep any partial evidence in %s.\n' "$out" >&2
+  exit 1
+fi

@@ -1,0 +1,154 @@
+/* The map page, in the "Watch" design (docs/design/watch): the public view, the screen on the server, and the
+   map inside the admin screen (.framed). */
+:root{
+  color-scheme:dark;
+  --rail:#0f1922; --bg:#16232e; --side:#1a2935; --panel:#1f2f3c; --hover:#263846; --field:#223442;
+  --ink:#e9eff4; --mut:#bccad6; --line:#2d3f4d; --edge:#4c6375; --acc:#7cc0f5; --acc2:#9acffa; --acc-ink:#0b1f2f;
+  --bad:#ff9d90; --warn:#f3c969; --ok:#6fd49a; --halo:#14212b; --av-ink:#13202b;
+  --g0:#7db8f5; --g1:#f7a35f; --g2:#c3a3f5; --g3:#5fd0b8;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font:16px/1.45 "Segoe UI Variable Text","Segoe UI",Roboto,system-ui,sans-serif;color:var(--ink);background:var(--bg);font-variant-numeric:tabular-nums}
+[hidden]{display:none!important}
+h1,h2,p,ul{margin:0;padding:0}
+h1{font-size:18px;line-height:1.2}
+h2{font-size:17px;line-height:1.2;padding-bottom:6px;border-bottom:1px solid var(--line)}
+a{color:var(--acc)}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+button,input{font:inherit;color:inherit}
+.btn{display:inline-flex;align-items:center;justify-content:center;height:38px;padding:0 12px;border:1px solid var(--edge);border-radius:4px;background:var(--field);color:var(--ink);font-weight:600;text-decoration:none;white-space:nowrap;cursor:pointer}
+.btn:hover{background:var(--hover)}
+.btn.main{background:var(--acc);border-color:var(--acc);color:var(--acc-ink)}
+.btn.main:hover{background:var(--acc2)}
+.btn:disabled{opacity:.5;cursor:default}
+input{width:100%;height:38px;padding:0 12px;border:1px solid var(--edge);border-radius:4px;background:var(--field)}
+
+/* what must not be missed: red, someone needs assistance; amber, what the page shows is old */
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;padding:9px 16px;font-size:17px;line-height:1.35;border-bottom:1px solid var(--rail)}
+.bar.help{background:#c9281a;color:#fff;animation:call 1.6s ease-in-out infinite}
+.bar.old{background:var(--warn);color:#2b1c00}
+@keyframes call{50%{background:#8f1a10}}
+
+.screen{display:grid;grid-template:48px auto minmax(0,1fr)/minmax(0,1fr) 360px;height:100vh;height:100dvh}
+#bars{grid-column:1/-1}
+.top{grid-column:1/-1;display:flex;align-items:center;gap:10px;padding:0 10px 0 14px;background:var(--rail);border-bottom:1px solid var(--line)}
+.logo{flex:none;width:26px;height:26px;color:var(--acc);fill:currentColor}
+.logo .lw{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.top .base,.uptime{color:var(--mut);white-space:nowrap}
+.uptime{margin-left:auto}
+.top .btn{height:32px;margin-left:6px}
+.uptime[hidden]+.btn{margin-left:auto}
+.mapside{position:relative;min-height:0;background:#1d2c37}
+#workspace,#map{position:absolute;inset:0}
+.status{position:absolute;inset:auto 16px 50% 16px;text-align:center;color:var(--mut)}
+#workspace:not([hidden])+.status:not(.error){display:none}
+.status.error{z-index:3;color:var(--ink)}
+#workspace:not([hidden])+.status.error{inset:12px auto auto 12px;padding:6px 10px;background:var(--panel);border-radius:4px}
+.side{overflow:auto;padding:16px;background:var(--side);border-left:1px solid var(--line)}
+.people{list-style:none;margin:4px 0 22px}
+.people li{display:flex;gap:10px;align-items:center;padding:7px 0}
+.people .who{display:block;font-weight:600;overflow-wrap:anywhere}
+.people .when{color:var(--mut);font-size:14px}
+.people .quiet .when{color:var(--bad);font-weight:600}
+.people .call{margin:0 -16px 6px;padding:10px 16px;background:#c9281a;color:#fff}.people .call *{color:#fff!important}.people .call b{display:block}
+.people:empty{display:none}
+.people-empty{margin:12px 0 22px;color:var(--mut)}
+form{display:grid;gap:14px;margin-bottom:22px}
+form label{display:grid;gap:6px;font-weight:600}
+.credit p{margin-top:10px;color:var(--mut)}
+.credit .area:empty{display:none}
+.credit .gateway{color:var(--warn);font-weight:600}
+.credit .gateway.ok{color:var(--ok)}
+#signout{margin-top:14px}
+
+/* inside the admin screen only the map itself */
+.framed .top,.framed .side,.framed #bars{display:none}
+.framed .screen{grid-template:minmax(0,1fr)/minmax(0,1fr)}
+.pick #map canvas{cursor:crosshair}
+
+/* a person: a circle in their group's color, dashed and hollow once not heard for 15 minutes */
+.av{flex:none;display:inline-grid;place-items:center;width:32px;height:32px;border-radius:50%;background:linear-gradient(90deg,var(--c) 50%,var(--c2,var(--c)) 50%);color:var(--av-ink);font-size:14px;font-weight:700;font-style:normal}
+.av.old{background:var(--halo);color:var(--c);box-shadow:inset 0 0 0 2px var(--c)}
+/* one spot on the map: its circles stand on the place, the names beside them, one row for each person */
+.spot{width:0;height:0}
+.spot>div{position:absolute;left:-14px;top:0;transform:translateY(-50%);width:max-content}
+.spot.left>div{left:auto;right:-14px}
+.person{display:flex;align-items:center;gap:5px;height:32px;pointer-events:none;--c:var(--g0)}
+.spot.left .person{flex-direction:row-reverse;text-align:right}
+.person .av{width:28px;height:28px;border:2px solid var(--halo);background-origin:border-box;font-size:12.5px;box-shadow:0 1px 4px rgba(0,0,0,.35)}
+.person .av.old{border:2px dashed var(--c)}
+.person>span{font-weight:600;font-size:15px;line-height:17px;white-space:nowrap;color:var(--ink);text-shadow:0 0 3px var(--halo),0 0 3px var(--halo),0 0 3px var(--halo),0 0 5px var(--halo)}
+.person small{display:block;color:var(--mut);font-size:13.5px;font-weight:600;line-height:15px}.person.quiet small{color:var(--bad)}
+.person.choose,.person.bare{pointer-events:auto}
+.person.choose{cursor:pointer}
+.person.bare>span{display:none}
+.person.selected .av,.spot button.selected{outline:3px solid var(--acc);outline-offset:2px}
+.spot.first{z-index:4}
+/* they need assistance: a large red mark with rings going out from it, and their name on red */
+.person.call{height:48px;gap:12px}
+.person.call .av{position:relative;width:40px;height:40px;margin:0 -6px;border:3px solid #fff;background:#c9281a;color:#fff;font-size:16px}
+.person.call .av:before,.person.call .av:after{content:"";position:absolute;inset:-3px;border-radius:50%;box-shadow:0 0 0 4px #ff3b24;animation:ring 1.8s ease-out infinite;pointer-events:none}
+.person.call .av:after{animation-delay:.9s}
+@keyframes ring{0%{transform:scale(1);opacity:1}100%{transform:scale(2.6);opacity:0}}
+.person.call>span{padding:5px 9px;border-radius:4px;background:#c9281a;color:#fff;font-size:17px;line-height:20px;text-shadow:none;box-shadow:0 1px 6px rgba(0,0,0,.5)}
+.spot.over .call>span,.spot.under .call>span{position:absolute;left:14px;transform:translateX(-50%);text-align:center}.spot.over .call>span{bottom:52px}.spot.under .call>span{top:52px}
+.person.call small{color:#fff!important;font-size:14px;line-height:17px}
+.spot button{pointer-events:auto;display:block;padding:0;border:0;color:var(--halo);background:var(--ink);font-size:14px;font-weight:700;white-space:nowrap;cursor:pointer}
+.spot .many{width:28px;height:28px;border:2px solid var(--halo);border-radius:50%}
+.spot .more{height:22px;margin:5px 0 5px 33px;padding:0 7px;border-radius:4px}
+.spot.left .more{margin:5px 33px 5px auto}
+.base-mark{width:0;height:0}
+.spot{z-index:3} /* a person is never under the server's mark, nor under the buttons on the map */
+.base-mark i{position:absolute;left:-13px;top:-13px;width:26px;height:26px;border-radius:4px;background:var(--ink) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2314212b' stroke-width='1.9' stroke-linecap='round'%3E%3Ccircle cx='12' cy='8.500' r='1.500'/%3E%3Cpath d='M12 10v11M8.500 21h7M7.800 12.700a6 6 0 0 1 0-8.400M16.200 4.300a6 6 0 0 1 0 8.400'/%3E%3C/svg%3E") center/20px no-repeat}
+.base-mark span{position:absolute;left:18px;top:-9px;font-size:15px;font-weight:700;line-height:18px;text-shadow:0 0 3px var(--halo),0 0 3px var(--halo),0 0 5px var(--halo)}
+.base-mark.bare span{display:none}
+
+/* the map library's own controls */
+.maplibregl-ctrl-group{background:var(--panel)!important;border:1px solid var(--line);border-radius:4px!important;box-shadow:none!important;overflow:hidden}
+.maplibregl-ctrl-bottom-right .maplibregl-ctrl-group{margin:0 14px 10px 0}
+.maplibregl-ctrl-group button{width:36px!important;height:36px!important}
+.look{display:flex;font-size:16px}.look button{width:auto!important;padding:0 13px;font-weight:600;color:var(--ink)}
+.maplibregl-ctrl-group.look button+button{border-top:0!important;border-left:1px solid var(--line)}
+.look [aria-pressed=true]{background:var(--acc)!important;color:var(--acc-ink)}
+.maplibregl-ctrl-group button+button{border-top:1px solid var(--line)!important}
+.maplibregl-ctrl-group button:hover{background:var(--hover)!important}
+.maplibregl-ctrl-group .maplibregl-ctrl-icon{filter:invert(1) brightness(1.4)}
+.everyone{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23e9eff4' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5'/%3E%3C/svg%3E") center/18px no-repeat;border:0;cursor:pointer}
+.maplibregl-ctrl-scale{border-color:var(--ink)!important;color:var(--ink)!important;background:none!important;font-weight:600;text-align:center;text-shadow:0 0 4px var(--halo),0 0 4px var(--halo)}
+.maplibregl-ctrl-attrib{font-size:13px;background:rgba(20,33,43,.75)!important;color:var(--mut)}
+.maplibregl-ctrl-attrib,.maplibregl-ctrl-attrib-inner{color:var(--mut)!important}
+.maplibregl-ctrl-attrib a{color:var(--mut)!important}
+.maplibregl-ctrl-attrib-button{filter:invert(.8)}
+
+@media (max-width:760px){
+  .screen{grid-template:48px auto 60vh auto/minmax(0,1fr);height:auto}
+  #bars{position:sticky;top:0;z-index:5}
+  .side{overflow:visible;border:0;border-top:1px solid var(--line)}
+  .framed .screen{grid-template:100vh/minmax(0,1fr);height:100vh}
+}
+@media (max-width:420px){.top .base{display:none}.top{gap:8px}.top .uptime{font-size:14px;overflow:hidden;text-overflow:ellipsis}.top .btn{flex:none}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}
+  .person.call .av:before{transform:scale(1.5);opacity:.6}.person.call .av:after{transform:scale(2.1);opacity:.3}} /* a still halo instead of the rings */
+
+/* a family's "home and out": read from across the kitchen. The map is the small part. */
+.home{display:flex;flex-direction:column;gap:clamp(14px,2.6vh,30px);min-height:0;overflow:auto;padding:clamp(18px,3vw,48px)}
+.home h2.count{padding:0;border:0;font-size:clamp(44px,6.6vw,112px);line-height:1;letter-spacing:-.02em}
+.home h3{margin:0 0 4px;font-size:clamp(15px,1.3vw,20px);color:var(--mut);font-weight:600}
+.home .even{padding:12px 18px;font-size:clamp(20px,2vw,32px);font-weight:600;background:var(--panel);border-left:6px solid var(--ok);overflow-wrap:anywhere}.home .even.ask{border-color:var(--warn);color:var(--warn)}
+.outs{list-style:none;border-top:1px solid var(--line)}
+.outs li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 18px;align-items:center;padding:clamp(9px,1.4vh,16px) 0;border-bottom:1px solid var(--line);font-size:clamp(18px,1.7vw,27px)}
+.outs b{display:block;font-size:clamp(24px,2.5vw,42px);line-height:1.15;overflow-wrap:anywhere}.outs span{color:var(--mut);overflow-wrap:anywhere}.outs strong{display:block}
+.outs .av{--c:var(--g0);width:2.1em;height:2.1em;font-size:clamp(18px,1.6vw,27px)}
+.outs .late time{color:var(--bad);font-weight:700}.outs .late{box-shadow:inset 6px 0 var(--bad);padding-left:18px}
+.outs .call{background:#c9281a;padding-inline:18px}.outs .call *{color:#fff}.outs .call .av{color:#7c150c;background:#fff}
+.outs.many{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:32px}.outs.many li{font-size:clamp(15px,1.15vw,20px);padding-block:7px;column-gap:12px}.outs.many b{font-size:clamp(18px,1.6vw,28px)}.outs.many .av{font-size:clamp(14px,1.1vw,18px)}.outs li.more{display:block;align-self:center;color:var(--mut);font-weight:600}
+.ins,.ins p{font-size:clamp(20px,2.1vw,34px);overflow-wrap:anywhere}
+.home .fridge{margin-top:auto;padding:16px 20px;background:var(--field)}.home .fridge p{font-size:clamp(24px,2.7vw,44px);font-weight:600;line-height:1.2;overflow-wrap:anywhere}.home .fridge small{color:var(--mut);font-size:17px}
+@media (min-width:761px){
+  .family .screen{grid-template:48px auto minmax(0,1.3fr) minmax(0,1fr)/minmax(0,1fr) clamp(300px,31vw,560px)}
+  .family .home{grid-row:3/5;grid-column:1}.family .mapside{grid-row:3;grid-column:2}.family .side{grid-row:4;grid-column:2;border-top:1px solid var(--line)}
+}
+.family .mapside{border-left:1px solid var(--line)}
+.family .side .pt,.family .side .people,.family .side .people-empty{display:none}
+@media (max-width:760px){.family .screen{grid-template:48px auto auto 46vh auto/minmax(0,1fr)}.outs li{grid-template-columns:auto minmax(0,1fr)}.outs time{grid-column:2}}

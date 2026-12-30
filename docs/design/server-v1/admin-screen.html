@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MeshTrail Server, admin (mockup)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#EEF1EA; --sheet:#F7F7F2; --rule:#cdd6e3; --ink:#1F2A24; --muted:#56615a;
+  --sign:#5A3B22; --sign-edge:#3E2715; --routed:#F1E3B5; --alert:#FF6A13; --ok:#1E8A5A;
+  --b1:#2357C6; --b2:#F2C230; --b3:#C8102E; --b4:#6B3FA0; --b5:#FFFFFF; --b6:#1E8A5A;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font-family:Overpass,"Segoe UI",system-ui,sans-serif;color:var(--ink);background:var(--paper);display:grid;grid-template-rows:auto 1fr;min-height:100vh}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--alert);outline-offset:2px}
+
+/* header: the sign board across the top, folder tabs hanging off it */
+header{background:repeating-linear-gradient(90deg,rgba(0,0,0,.05) 0 2px,transparent 2px 9px),var(--sign);
+  border-bottom:6px solid var(--sign-edge);color:var(--routed);padding:14px 24px 0;display:grid;grid-template-columns:1fr auto;align-items:end;gap:6px 24px}
+header h1{margin:0;font-weight:900;font-size:30px;line-height:1}
+header .who{font-size:15px;text-align:right;padding-bottom:4px}
+header .who b{font-weight:800}
+header .who a{color:var(--routed)}
+nav{grid-column:1/-1;display:flex;gap:4px;margin-top:10px;overflow-x:auto}
+nav button{all:unset;cursor:pointer;padding:9px 16px 7px;font-weight:800;font-size:16px;color:var(--routed);
+  border-radius:8px 8px 0 0;white-space:nowrap;position:relative}
+nav button:hover{background:rgba(241,227,181,.12)}
+nav button[aria-selected=true]{background:var(--paper);color:var(--ink)}
+nav button:focus-visible{outline:3px solid var(--alert);outline-offset:-3px}
+nav .count{display:inline-block;min-width:20px;margin-left:6px;padding:0 6px;border-radius:10px;background:var(--alert);color:#fff;font-size:13px;text-align:center}
+
+main{min-height:0;overflow:auto}
+section[role=tabpanel]{padding:22px 28px 40px;max-width:1240px}
+#live{max-width:none;padding-bottom:20px}
+section[hidden]{display:none}
+h2{font-weight:900;font-size:26px;margin:0 0 4px}
+h3{font-weight:800;font-size:19px;margin:28px 0 8px;padding-bottom:4px;border-bottom:3px solid var(--ink)}
+p.lead{margin:0 0 16px;color:var(--muted);font-size:16px;max-width:70ch}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.cols{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:36px}
+
+/* buttons: solid ink for the main action, outline for the rest, orange never */
+.btn{border:2px solid var(--ink);background:transparent;padding:7px 14px;border-radius:4px;font-weight:800;cursor:pointer}
+.btn.main{background:var(--ink);color:var(--paper)}
+.btn.small{padding:3px 10px;font-size:14px}
+
+/* the log sheet: ruled rows, used for every list */
+table{width:100%;border-collapse:collapse;background:var(--sheet);font-size:16px}
+th{text-align:left;font-weight:800;font-size:14px;color:var(--muted);padding:8px 12px;border-bottom:2px solid var(--ink)}
+td{padding:10px 12px;border-bottom:1px solid var(--rule);vertical-align:middle}
+td.num{font-variant-numeric:tabular-nums}
+tr.problem td{background:#fff3ea}
+.blaze{display:inline-block;width:11px;height:26px;border:2px solid var(--ink);vertical-align:middle;margin-right:10px}
+.blaze.trk{border-radius:6px}
+.name{font-weight:800}
+.warn{color:#b8450a;font-weight:700}
+.okt{color:var(--ok);font-weight:700}
+.bars{display:inline-flex;gap:2px;align-items:flex-end;height:16px;vertical-align:middle;margin-right:6px}
+.bars i{width:5px;background:var(--ink)}.bars i.off{background:var(--rule)}
+
+/* needs attention: a clipped note, the only orange block on the page */
+.attention{border-left:6px solid var(--alert);background:var(--sheet);padding:4px 0}
+.attention li{display:grid;grid-template-columns:1fr auto;gap:4px 12px;padding:10px 14px;border-bottom:1px solid var(--rule);align-items:center}
+.attention li:last-child{border-bottom:0}
+.attention ul{list-style:none;margin:0;padding:0}
+.attention small{grid-column:1;color:var(--muted);font-size:14px}
+
+/* live: the read-only view, framed, with the attention list beside it */
+.live{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px;height:calc(100vh - 150px);min-height:520px}
+.live iframe{width:100%;height:100%;border:3px solid var(--ink);background:var(--paper)}
+
+/* join steps: a real sequence, so numbered */
+ol.steps{margin:0;padding:0;list-style:none;counter-reset:s}
+ol.steps li{counter-increment:s;display:grid;grid-template-columns:38px 1fr;gap:12px;padding:10px 0;border-bottom:1px solid var(--rule)}
+ol.steps li::before{content:counter(s);width:30px;height:30px;border-radius:50%;background:var(--ink);color:var(--paper);display:grid;place-items:center;font-weight:900}
+.joining{border:3px dashed var(--ink);background:var(--sheet);padding:14px 16px;margin-top:14px}
+.joining .row label{font-weight:700;font-size:14px;color:var(--muted)}
+.joining input,.joining select{border:2px solid var(--ink);border-radius:4px;padding:6px 8px;background:#fff}
+.swatches{display:flex;gap:6px}
+.swatches button{width:22px;height:30px;border:2px solid var(--ink);cursor:pointer;padding:0}
+.swatches button[aria-pressed=true]{outline:3px solid var(--ink);outline-offset:2px}
+
+/* settings: plain question and answer lines */
+.setting{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 24px;padding:14px 0;border-bottom:1px solid var(--rule);align-items:center}
+.setting b{font-size:17px}
+.setting small{color:var(--muted);font-size:14px;grid-column:1}
+.setting select,.setting input[type=number]{border:2px solid var(--ink);border-radius:4px;padding:5px 8px;background:#fff}
+.switch{appearance:none;width:52px;height:28px;border:2px solid var(--ink);border-radius:14px;background:var(--sheet);position:relative;cursor:pointer}
+.switch::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:var(--ink);transition:left .15s}
+.switch:checked{background:var(--ok)}
+.switch:checked::after{left:27px;background:#fff}
+.fact{display:grid;grid-template-columns:200px 1fr;padding:8px 0;border-bottom:1px solid var(--rule)}
+.fact span:first-child{color:var(--muted)}
+.chat p{margin:0;padding:8px 12px;border-bottom:1px solid var(--rule);display:grid;grid-template-columns:52px 1fr auto;gap:10px;background:var(--sheet)}
+.chat time{font-weight:700;font-variant-numeric:tabular-nums}
+.compose{display:flex;gap:8px;margin-top:10px}
+.compose input{flex:1;border:2px solid var(--ink);border-radius:4px;padding:8px 10px;background:#fff}
+.pin{font-size:13px;font-weight:800;border:2px solid var(--ink);padding:0 6px;border-radius:3px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+@media (max-width:900px){.cols,.live{grid-template-columns:1fr}.live{height:auto}.live iframe{height:70vh}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Carter Family</h1>
+  <div class="who">Signed in as <b>Sam</b>, admin&emsp;<a href="read-only-view.html">Open the read-only view</a></div>
+  <nav role="tablist" aria-label="Admin areas">
+    <button role="tab" data-tab="live" aria-selected="true">Live<span class="count" title="Needs attention">3</span></button>
+    <button role="tab" data-tab="devices" aria-selected="false">Groups<span class="count" title="Asking to join">1</span></button>
+    <button role="tab" data-tab="messages" aria-selected="false">Messages</button>
+    <button role="tab" data-tab="notes" aria-selected="false">Map notes</button>
+    <button role="tab" data-tab="radio" aria-selected="false">Gateway and maps</button>
+    <button role="tab" data-tab="server" aria-selected="false">Server</button>
+  </nav>
+</header>
+<main>
+
+<!-- LIVE -->
+<section role="tabpanel" id="live">
+  <div class="live">
+    <iframe src="read-only-view.html" title="The read-only view everyone else sees"></iframe>
+    <div>
+      <h2>Needs attention</h2>
+      <p class="lead">Everything that wants a decision from you. When it's empty, there's nothing to do.</p>
+      <div class="attention"><ul>
+        <li><span><b>Rover not heard for 41 min</b></span><button class="btn small">Show on map</button>
+            <small>Last seen near the ridge, 1.2 mi NE. The tracker battery was at 18%.</small></li>
+        <li><span><b>New device asking to join</b></span><button class="btn small" data-go="devices">Review</button>
+            <small>Heltec V4 near the Gateway, turned on 2 min ago.</small></li>
+        <li><span><b>Backup is 9 days old</b></span><button class="btn small" data-go="server">Back up now</button>
+            <small>The USB backup drive was not plugged in on Sunday.</small></li>
+      </ul></div>
+      <h3>Today</h3>
+      <div class="fact"><span>Gateway</span><span class="okt">Working, hears 5 of 6</span></div>
+      <div class="fact"><span>Messages</span><span>14 today</span></div>
+      <div class="fact"><span>Map notes</span><span>1 open</span></div>
+      <div class="fact"><span>Server</span><span>Up 12 days, disk 18% used</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- GROUPS -->
+<section role="tabpanel" id="devices" hidden>
+  <h2>Groups</h2>
+  <p class="lead">Everyone in the group. The server runs the group, so adding or removing someone here changes who can read the group's messages and positions.</p>
+  <div class="cols">
+    <div>
+      <table>
+        <thead><tr><th>Name</th><th>Kind</th><th>Last heard</th><th>Signal</th><th>Battery</th><th></th></tr></thead>
+        <tbody>
+          <tr><td><span class="blaze" style="background:var(--b1)"></span><span class="name">Dad</span></td><td>Radio + phone</td><td class="num">2 min ago</td><td><span class="bars"><i style="height:5px"></i><i style="height:9px"></i><i style="height:13px"></i><i class="off" style="height:16px"></i></span>Good</td><td class="num">74%</td><td><button class="btn small">Edit</button></td></tr>
+          <tr><td><span class="blaze" style="background:var(--b3)"></span><span class="name">Mom</span></td><td>Radio + phone</td><td class="num">now</td><td><span class="bars"><i style="height:5px"></i><i style="height:9px"></i><i style="height:13px"></i><i style="height:16px"></i></span>Strong</td><td class="num">91%</td><td><button class="btn small">Edit</button></td></tr>
+          <tr><td><span class="blaze" style="background:var(--b2)"></span><span class="name">Ava</span></td><td>Radio + phone</td><td class="num">4 min ago</td><td><span class="bars"><i style="height:5px"></i><i style="height:9px"></i><i style="height:13px"></i><i class="off" style="height:16px"></i></span>Good</td><td class="num">62%</td><td><button class="btn small">Edit</button></td></tr>
+          <tr><td><span class="blaze trk" style="background:var(--b5)"></span><span class="name">Kids' backpack</span></td><td>Tracker</td><td class="num">6 min ago</td><td><span class="bars"><i style="height:5px"></i><i style="height:9px"></i><i class="off" style="height:13px"></i><i class="off" style="height:16px"></i></span>Fair</td><td class="num">55%</td><td><button class="btn small">Edit</button></td></tr>
+          <tr><td><span class="blaze" style="background:var(--b6)"></span><span class="name">Grandpa</span></td><td>Radio + phone</td><td class="num">9 min ago</td><td><span class="bars"><i style="height:5px"></i><i style="height:9px"></i><i class="off" style="height:13px"></i><i class="off" style="height:16px"></i></span>Fair</td><td class="num">40%</td><td><button class="btn small">Edit</button></td></tr>
+          <tr class="problem"><td><span class="blaze trk" style="background:var(--b4)"></span><span class="name">Rover</span></td><td>Tracker</td><td class="num warn">41 min ago</td><td><span class="bars"><i style="height:5px"></i><i class="off" style="height:9px"></i><i class="off" style="height:13px"></i><i class="off" style="height:16px"></i></span>Weak</td><td class="num warn">18%</td><td><button class="btn small">Edit</button></td></tr>
+        </tbody>
+      </table>
+      <p class="lead" style="margin-top:12px">Lost a device? Choose <b>Edit</b>, then <b>Remove from group</b>. The server gives everyone else a new group key, so the lost device can't read anything new.</p>
+    </div>
+    <div>
+      <h3 style="margin-top:0">Add a device</h3>
+      <ol class="steps">
+        <li><span>Turn the new radio or tracker on, within sight of the Gateway.</span></li>
+        <li><span>It shows up below as asking to join. Check the short code matches the one on its screen or label.</span></li>
+        <li><span>Give it a name and a colour, then add it. It gets the group key over the radio.</span></li>
+      </ol>
+      <div class="joining" aria-label="Device asking to join">
+        <div class="row" style="justify-content:space-between"><b>Heltec V4, asking to join</b><span>Code <b style="font-size:20px;letter-spacing:.06em">K7-42</b></span></div>
+        <div class="row" style="margin-top:10px;gap:16px">
+          <div><label for="nm">Name</label><br><input id="nm" value="Uncle Mike" size="14"></div>
+          <div><label for="kd">Kind</label><br><select id="kd"><option>Radio + phone</option><option>Tracker</option><option>Relay</option></select></div>
+          <div><label>Colour</label><div class="swatches" id="sw">
+            <button style="background:var(--b1)" aria-label="Blue" aria-pressed="false"></button>
+            <button style="background:var(--b2)" aria-label="Yellow" aria-pressed="false"></button>
+            <button style="background:#E07A1F" aria-label="Amber" aria-pressed="true"></button>
+            <button style="background:var(--b6)" aria-label="Green" aria-pressed="false"></button>
+            <button style="background:#7A4A2A" aria-label="Brown" aria-pressed="false"></button></div></div>
+        </div>
+        <div class="row" style="margin-top:14px"><button class="btn main">Add to group</button><button class="btn">Turn away</button></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- MESSAGES -->
+<section role="tabpanel" id="messages" hidden>
+  <h2>Messages</h2>
+  <p class="lead">The group chat, as everyone sees it on their phones. Messages from the server show as "Home". Pin one to keep it at the top of the read-only view.</p>
+  <div class="cols">
+    <div class="chat">
+      <p><time>09:12</time><span><b>Mom</b> Heading to the lower field</span><span></span></p>
+      <p><time>10:31</time><span><b>Dad</b> Road past the creek is washed out, go around</span><span></span></p>
+      <p><time>10:33</time><span><b>Home</b> Note added on map: Creek crossing washed out</span><span class="pin">Pinned</span></p>
+      <p><time>10:58</time><span><b>Ava</b> At the pond with the backpack</span><span></span></p>
+      <p><time>11:04</time><span><b>Home</b> Rover not heard for 30 min. Last seen near the ridge.</span><span></span></p>
+      <form class="compose" onsubmit="return false"><input placeholder="Message everyone" aria-label="Message everyone"><button class="btn main">Send to group</button></form>
+      <p class="lead" style="margin-top:8px;background:none;display:block;border:0;padding:0">Each message goes out over the radio once. People out of range get it when they come back only if someone's phone resends it; the server doesn't hold messages yet.</p>
+    </div>
+    <div>
+      <h3 style="margin-top:0">Automatic messages</h3>
+      <div class="setting"><b>Tell the group when someone isn't heard</b><input type="checkbox" class="switch" checked aria-label="Tell the group when someone isn't heard"><small>Sends "Rover not heard for 30 min" once, after the warning time in Server.</small></div>
+      <div class="setting"><b>Tell the group about new map notes</b><input type="checkbox" class="switch" checked aria-label="Tell the group about new map notes"><small>One short message when you add a note.</small></div>
+      <div class="setting"><b>Show the chat on the read-only view</b><input type="checkbox" class="switch" aria-label="Show the chat on the read-only view"><small>Off: visitors see the map and pinned message only.</small></div>
+    </div>
+  </div>
+</section>
+
+<!-- MAP NOTES -->
+<section role="tabpanel" id="notes" hidden>
+  <h2>Map notes</h2>
+  <p class="lead">Pins with a short note, from you or from anyone's phone. Clear a note when it no longer applies; it stays in the list, greyed out.</p>
+  <table>
+    <thead><tr><th>Note</th><th>Where</th><th>From</th><th>When</th><th>Shown to</th><th></th></tr></thead>
+    <tbody>
+      <tr><td class="name">Creek crossing washed out</td><td>0.4 mi N of home</td><td>Dad</td><td class="num">10:31</td><td>Everyone</td><td class="row"><button class="btn small">Move</button><button class="btn small">Clear</button></td></tr>
+      <tr><td class="name">Gate by the road is locked</td><td>0.9 mi W</td><td>Home</td><td class="num">Yesterday</td><td>Everyone</td><td class="row"><button class="btn small">Move</button><button class="btn small">Clear</button></td></tr>
+      <tr style="color:var(--muted)"><td>Tree down on the ridge path</td><td>1.1 mi NE</td><td>Grandpa</td><td class="num">Dec 18</td><td>Cleared Dec 19</td><td><button class="btn small">Restore</button></td></tr>
+    </tbody>
+  </table>
+  <div class="row" style="margin-top:14px"><button class="btn main">Add a note on the map</button><span class="lead" style="margin:0">Click the map to place it.</span></div>
+  <h3>Search areas</h3>
+  <p class="lead">For a search, draw lettered areas on the map and mark them searched. Turned off for this group.</p>
+  <button class="btn">Turn on search areas</button>
+</section>
+
+<!-- GATEWAY AND MAPS -->
+<section role="tabpanel" id="radio" hidden>
+  <h2>Gateway and maps</h2>
+  <p class="lead">The Gateway is the radio that connects the server to the group. Maps are stored on the server, so no one needs the internet.</p>
+  <div class="cols">
+    <div>
+      <h3 style="margin-top:0">Gateway</h3>
+      <div class="fact"><span>Status</span><span class="okt">Working</span></div>
+      <div class="fact"><span>Where</span><span>Barn roof</span></div>
+      <div class="fact"><span>Hears</span><span>5 of 6 devices (not Rover)</span></div>
+      <div class="fact"><span>Connected to server</span><span>Over Wi-Fi, for 3 days</span></div>
+      <div class="fact"><span>Radio channel</span><span>US 915 MHz, MeshTrail default</span></div>
+      <div class="fact"><span>Channel busy</span><span>4% of the time, normal</span></div>
+      <div class="fact"><span>Software</span><span>Up to date</span></div>
+      <div class="row" style="margin-top:14px"><button class="btn">Restart Gateway</button><button class="btn">Replace Gateway</button></div>
+    </div>
+    <div>
+      <h3 style="margin-top:0">Offline maps</h3>
+      <table>
+        <thead><tr><th>Area</th><th>Size</th><th>Updated</th></tr></thead>
+        <tbody>
+          <tr><td class="name">Home, 20 miles around</td><td class="num">310 MB</td><td class="num">Sep 2026</td></tr>
+          <tr><td class="name">Example Creek trail area</td><td class="num">85 MB</td><td class="num">Nov 2026</td></tr>
+        </tbody>
+      </table>
+      <div class="row" style="margin-top:14px"><button class="btn main">Add a map area</button><span class="lead" style="margin:0">From a USB stick or while online.</span></div>
+      <p class="lead" style="margin-top:12px">Phones on the home Wi-Fi open the map at <b>http://trailserver.local</b>.</p>
+    </div>
+  </div>
+</section>
+
+<!-- SERVER -->
+<section role="tabpanel" id="server" hidden>
+  <h2>Server</h2>
+  <p class="lead">Who can see what, warnings, backups and updates.</p>
+  <div class="cols">
+    <div>
+      <h3 style="margin-top:0">Who can see what</h3>
+      <div class="setting"><b>Read-only view on the home Wi-Fi</b><select aria-label="Read-only view on the home Wi-Fi"><option>Anyone, no login</option><option>Admins only</option></select><small>Map, notes and people. Nobody can change anything there.</small></div>
+      <div class="setting"><b>People's positions and chat on other phones and laptops</b><select aria-label="People's positions on other screens"><option>Anyone on the Wi-Fi</option><option>Admins only</option></select><small>Read-only. Choose admins only for a search staging area.</small></div>
+      <div class="setting"><b>Keep a history of where people went</b><input type="checkbox" class="switch" aria-label="Keep a history of where people went"><small>Off: only the last position is kept. Not in the first version.</small></div>
+      <h3>Warnings</h3>
+      <div class="setting"><b>Warn when someone isn't heard for</b><span><input type="number" value="30" min="5" max="240" style="width:70px" aria-label="Minutes"> min</span><small>15 is usual for a search.</small></div>
+      <div class="setting"><b>Distances in</b><select aria-label="Distance units"><option>Miles</option><option>Kilometres</option></select></div>
+    </div>
+    <div>
+      <h3 style="margin-top:0">Backups</h3>
+      <div class="fact"><span>Last backup</span><span class="warn">Dec 13, 9 days ago</span></div>
+      <div class="fact"><span>Where</span><span>USB drive "TRAIL-BACKUP"</span></div>
+      <div class="fact"><span>Schedule</span><span>Every Sunday at 3:00</span></div>
+      <div class="row" style="margin-top:12px"><button class="btn main">Back up now</button><button class="btn">Restore</button></div>
+      <h3>If this server is lost</h3>
+      <p class="lead">Mom's phone holds a copy of the group key and can take over running the group. Change it when needed.</p>
+      <button class="btn">Choose the backup admin phone</button>
+      <h3>Software</h3>
+      <div class="fact"><span>Version</span><span>Server 1.0.0</span></div>
+      <div class="fact"><span>Admins</span><span>Sam, Mom</span></div>
+      <div class="row" style="margin-top:12px"><button class="btn">Install an update from USB</button><button class="btn">Manage admins</button></div>
+    </div>
+  </div>
+</section>
+</main>
+<script>
+const tabs=[...document.querySelectorAll("nav button")];
+function show(id){
+  tabs.forEach(t=>t.setAttribute("aria-selected",t.dataset.tab===id));
+  document.querySelectorAll("section[role=tabpanel]").forEach(s=>s.hidden=s.id!==id);
+  history.replaceState(null,"","#"+id);
+}
+tabs.forEach(t=>t.addEventListener("click",()=>show(t.dataset.tab)));
+document.querySelectorAll("[data-go]").forEach(b=>b.addEventListener("click",()=>show(b.dataset.go)));
+document.querySelectorAll("#sw button").forEach(b=>b.addEventListener("click",()=>document.querySelectorAll("#sw button").forEach(x=>x.setAttribute("aria-pressed",x===b))));
+const start=location.hash.slice(1); if(tabs.some(t=>t.dataset.tab===start)) show(start);
+</script>
+</body>
+</html>

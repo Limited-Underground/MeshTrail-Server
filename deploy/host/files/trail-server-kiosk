@@ -1,0 +1,221 @@
+#!/usr/bin/env bash
+set -u
+
+readonly KIOSK_URL="http://127.0.0.1/"
+readonly PROFILE_DIR="${XDG_CONFIG_HOME:-${HOME}/.config}/chromium"
+# Openbox starts the launcher without these variables; tests override them.
+# A Chromium run shorter than this counts as a quick exit.
+readonly QUICK_EXIT_SECONDS="${TRAIL_KIOSK_QUICK_EXIT_SECONDS:-10}"
+# Page wait reports: first after this many seconds, then at this interval.
+readonly PAGE_WAIT_FIRST_REPORT="${TRAIL_KIOSK_PAGE_WAIT_FIRST_REPORT:-30}"
+readonly PAGE_WAIT_REPORT_INTERVAL="${TRAIL_KIOSK_PAGE_WAIT_REPORT_INTERVAL:-300}"
+
+# Use Linux uptime so adjusting the wall clock cannot reset the restart limit.
+readonly UPTIME_FILE="${TRAIL_KIOSK_UPTIME_FILE:-/proc/uptime}"
+readonly MAX_RESTARTS=3
+readonly RESTART_WINDOW_SECONDS=600
+
+log_event() {
+  logger -t trail-server-kiosk -- "$1" || :
+}
+
+# One launcher per kiosk session. A second copy would start a second browser
+# against the same profile and loop on its immediate exits.
+lock_dir="${XDG_RUNTIME_DIR:-/tmp}"
+if command -v flock >/dev/null 2>&1 && [[ -d "${lock_dir}" && -w "${lock_dir}" ]]; then
+  exec 9>"${lock_dir}/trail-server-kiosk.lock"
+  if ! flock --nonblock 9; then
+    log_event 'Another kiosk launcher is running. Exiting.'
+    exit 0
+  fi
+fi
+
+browser_running() {
+  pgrep -u "$(id -u)" -x chromium >/dev/null 2>&1
+}
+
+# After an unclean shutdown Chromium can leave SingletonLock pointing at a
+# process ID that a different process holds after the next boot. Chromium then
+# treats the profile as in use and exits, which leaves the kiosk blank. The
+# files are only removed while no Chromium of this user is running.
+clear_stale_profile_lock() {
+  local reason=$1 found=0 name
+  command -v pgrep >/dev/null 2>&1 || return 0
+  browser_running && return 0
+  for name in SingletonLock SingletonSocket SingletonCookie; do
+    if [[ -e "${PROFILE_DIR}/${name}" || -L "${PROFILE_DIR}/${name}" ]]; then
+      rm -f -- "${PROFILE_DIR}/${name}" && found=1
+    fi
+  done
+  if (( found )); then
+    log_event "Removed stale Chromium profile lock (${reason})."
+  fi
+}
+
+# Wait for either our one child or one timer. Reap the timer on early exit.
+# Return success only when the timer elapsed and the same job is still ours.
+still_running_after() {
+  local timer finished rc
+  sleep "$1" 9>&- &
+  timer=$!
+  wait -n -p finished "$browser_pid" "$timer"
+  rc=$?
+  if [[ "${finished:-}" == "$browser_pid" ]]; then
+    browser_exit=$rc
+    kill "$timer" 2>/dev/null || :
+    wait "$timer" 2>/dev/null || :
+    return 1
+  fi
+  if [[ "$(jobs -p)" != "$browser_pid" ]]; then
+    wait "$browser_pid" || browser_exit=$?
+    return 1
+  fi
+  return 0
+}
+
+# Both browser exits and stale heartbeats draw from this launcher's last
+# three restart times. Check before stopping a live browser, charge only
+# when starting its replacement.
+restart_times=()
+restart_limited=0
+restart_available() {
+  local uptime
+  if ! read -r uptime _ < "$UPTIME_FILE" || [[ ! "$uptime" =~ ^([0-9]+)(\.[0-9]+)?$ ]]; then
+    log_event 'Cannot read kiosk uptime. Deferring restart.'
+    retry_in=30
+    return 1
+  fi
+  restart_now=$((10#${BASH_REMATCH[1]}))
+  if (( ${#restart_times[@]} >= MAX_RESTARTS )); then
+    retry_in=$(( restart_times[0] + RESTART_WINDOW_SECONDS - restart_now ))
+    if (( retry_in > 0 )); then
+      if (( ! restart_limited )); then
+        log_event "Kiosk restart limit reached. Waiting at least ${retry_in} seconds."
+        restart_limited=1
+      fi
+      return 1
+    fi
+  fi
+  restart_limited=0
+  return 0
+}
+
+# Check only the active X11 window of this launcher's Chromium child.
+# A failed display probe is inconclusive. Another (or no) active window is
+# inconclusive once this Chromium's window has been active. Until then,
+# NEVER_ACTIVE_SAMPLES such samples in a row (three minutes) mean the browser
+# never showed its window, which leaves the kiosk blank.
+readonly NEVER_ACTIVE_SAMPLES=6
+monitor_browser() {
+  local active window props marker previous='' misses=0 page seen=0 absent=0 stale
+  while still_running_after 30; do
+    if ! active="$(timeout -k 1 2 xprop -root _NET_ACTIVE_WINDOW 2>/dev/null)" \
+      || [[ ! "$active" =~ window\ id\ \#\ (0x[[:xdigit:]]+)$ ]]; then
+      misses=0
+      continue
+    fi
+    window=${BASH_REMATCH[1]}
+    if ! props="$(timeout -k 1 2 xprop -id "$window" _NET_WM_PID _NET_WM_NAME 2>/dev/null)" \
+      || ! grep -Fxq "_NET_WM_PID(CARDINAL) = $browser_pid" <<<"$props"; then
+      misses=0
+      (( seen )) && continue
+      (( ++absent < NEVER_ACTIVE_SAMPLES )) && continue
+      absent=0
+      stale='Kiosk browser window never became active.'
+    else
+      seen=1
+      absent=0
+      marker=''
+      [[ "$props" =~ TSK-([0-9]+) ]] && marker=${BASH_REMATCH[1]}
+      if [[ -n "$marker" && "$marker" != "$previous" ]]; then
+        previous=$marker
+        misses=0
+        continue
+      fi
+      (( ++misses < 3 )) && continue
+      misses=0
+      stale='Kiosk heartbeat stale.'
+    fi
+    # An offline or older page cannot repair a stalled renderer. Do not
+    # relaunch until Caddy serves the heartbeat-capable console again.
+    if ! page="$(curl --disable --noproxy '*' --fail --silent --max-time 2 --max-filesize 262144 "$KIOSK_URL")" \
+      || [[ "$page" != *'MeshTrail Server TSK-'* ]]; then
+      log_event "${stale} Waiting for the local kiosk page."
+      continue
+    fi
+    restart_available || continue
+    if [[ "$(jobs -p)" == "$browser_pid" ]]; then
+      log_event "${stale} Restarting the kiosk browser."
+      kill -TERM "$browser_pid" 2>/dev/null || :
+      still_running_after 5 || return
+      kill -KILL "$browser_pid" 2>/dev/null || :
+    fi
+    wait "$browser_pid" || browser_exit=$?
+    return
+  done
+}
+
+log_event 'Waiting for the local kiosk page.'
+wait_started=${SECONDS}
+next_report=${PAGE_WAIT_FIRST_REPORT}
+until curl --disable --noproxy '*' --fail --silent --max-time 2 "${KIOSK_URL}" >/dev/null 2>&1; do
+  waited=$(( SECONDS - wait_started ))
+  if (( waited >= next_report )); then
+    log_event "Still waiting for the local kiosk page after ${waited} seconds."
+    next_report=$(( next_report + PAGE_WAIT_REPORT_INTERVAL ))
+  fi
+  sleep 2
+done
+
+log_event 'Local kiosk page reachable. Starting Chromium.'
+clear_stale_profile_lock 'start'
+last_exit=
+quick_exits=0
+while true; do
+  browser_exit=0
+  started=${SECONDS}
+  # A virtual machine has no GPU: hardware WebGL fails (BindToCurrentSequence), so draw the map in software.
+  chromium \
+    --app="${KIOSK_URL}#kiosk" \
+    --disable-features=Translate \
+    --disable-gpu \
+    --enable-unsafe-swiftshader \
+    --disable-session-crashed-bubble \
+    --kiosk \
+    --no-first-run \
+    --noerrdialogs \
+    --password-store=basic 9>&- &
+  browser_pid=$!
+  if [[ -n "${DISPLAY:-}" ]] && command -v xprop >/dev/null && command -v timeout >/dev/null; then
+    monitor_browser
+  else
+    wait "$browser_pid" || browser_exit=$?
+  fi
+  if [[ "${browser_exit}" != "${last_exit}" ]]; then
+    log_event "Chromium exited with status ${browser_exit}. Retrying."
+    last_exit=${browser_exit}
+  fi
+
+  delay=2
+  if (( SECONDS - started < QUICK_EXIT_SECONDS )); then
+    quick_exits=$(( quick_exits + 1 ))
+    if (( quick_exits == 3 || quick_exits == 10 || quick_exits % 50 == 0 )); then
+      log_event "Chromium exited quickly ${quick_exits} times in a row."
+    fi
+    if (( quick_exits >= 3 )); then
+      clear_stale_profile_lock 'repeated quick exits'
+      delay=10
+    fi
+    (( quick_exits >= 10 )) && delay=30
+  else
+    quick_exits=0
+  fi
+  sleep "${delay}"
+  until restart_available; do
+    sleep "$retry_in"
+  done
+  if (( ${#restart_times[@]} >= MAX_RESTARTS )); then
+    restart_times=("${restart_times[@]:1}")
+  fi
+  restart_times+=("$restart_now")
+done

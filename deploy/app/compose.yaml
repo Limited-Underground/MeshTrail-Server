@@ -1,0 +1,206 @@
+services:
+  trail-server-db:
+    image: postgis/postgis:17-3.5@sha256:01a6a70e41e6c4467c8f55f6063555ed72db2d6662cd0d571040d42eadaeb6f6
+    container_name: trail-server-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: trail_server
+      POSTGRES_USER: trail_server
+      POSTGRES_PASSWORD_FILE: /run/secrets/trail_server_db_bootstrap_password
+    secrets:
+      - trail_server_db_bootstrap_password
+    volumes:
+      - trail_server_postgres_data:/var/lib/postgresql/data
+    networks:
+      - database
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U trail_server -d trail_server"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 10s
+    security_opt:
+      - no-new-privileges:true
+
+  trail-server-db-bootstrap:
+    image: postgis/postgis:17-3.5@sha256:01a6a70e41e6c4467c8f55f6063555ed72db2d6662cd0d571040d42eadaeb6f6
+    container_name: trail-server-db-bootstrap
+    restart: "no"
+    depends_on:
+      trail-server-db:
+        condition: service_healthy
+    environment:
+      PGHOST: trail-server-db
+      PGPORT: "5432"
+      PGDATABASE: trail_server
+      PGUSER: trail_server
+      PGPASSFILE: /run/secrets/trail_server_db_bootstrap_pgpass
+      TRAIL_SERVER_MIGRATION_PASSWORD_FILE: /run/secrets/trail_server_db_migration_password
+      TRAIL_SERVER_API_PASSWORD_FILE: /run/secrets/trail_server_db_api_password
+    secrets:
+      - source: trail_server_db_bootstrap_pgpass
+        target: trail_server_db_bootstrap_pgpass
+        mode: 0400
+      - source: trail_server_db_migration_password
+        target: trail_server_db_migration_password
+        mode: 0400
+      - source: trail_server_db_api_password
+        target: trail_server_db_api_password
+        mode: 0400
+    volumes:
+      - ./migrations:/migrations:ro
+    networks:
+      - database
+    read_only: true
+    tmpfs:
+      - /tmp:size=8m,mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    entrypoint: ["/bin/bash", "/migrations/bootstrap-roles.sh"]
+
+  trail-server-migrate:
+    image: postgis/postgis:17-3.5@sha256:01a6a70e41e6c4467c8f55f6063555ed72db2d6662cd0d571040d42eadaeb6f6
+    container_name: trail-server-migrate
+    restart: "no"
+    depends_on:
+      trail-server-db-bootstrap:
+        condition: service_completed_successfully
+    environment:
+      PGHOST: trail-server-db
+      PGPORT: "5432"
+      PGDATABASE: trail_server
+      TRAIL_SERVER_MANAGED_RECORDS_MIGRATION: "${TRAIL_SERVER_MANAGED_RECORDS_MIGRATION:-false}"
+      PGUSER: trail_server_migration
+      PGPASSFILE: /run/secrets/trail_server_db_migration_pgpass
+    secrets:
+      - source: trail_server_db_migration_pgpass
+        target: trail_server_db_migration_pgpass
+        mode: 0400
+    volumes:
+      - ./migrations:/migrations:ro
+    networks:
+      - database
+    read_only: true
+    tmpfs:
+      - /tmp:size=8m,mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    entrypoint: ["/bin/bash", "/migrations/run-migrations.sh"]
+
+  trail-server-backup:
+    image: postgis/postgis:17-3.5@sha256:01a6a70e41e6c4467c8f55f6063555ed72db2d6662cd0d571040d42eadaeb6f6
+    profiles: ["maintenance"]
+    environment:
+      PGHOST: trail-server-db
+      PGPORT: "5432"
+      PGDATABASE: trail_server
+      TRAIL_SERVER_MANAGED_RECORDS_MIGRATION: "${TRAIL_SERVER_MANAGED_RECORDS_MIGRATION:-false}"
+      PGUSER: trail_server_migration
+      PGPASSFILE: /run/secrets/trail_server_db_migration_pgpass
+      PGOPTIONS: "-c default_transaction_read_only=on -c lock_timeout=5000"
+    secrets:
+      - source: trail_server_db_migration_pgpass
+        target: trail_server_db_migration_pgpass
+        mode: 0400
+    networks:
+      - database
+    read_only: true
+    tmpfs:
+      - /tmp:size=8m,mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+  trail-server-api:
+    build:
+      context: ../..
+      dockerfile: server/TrailServer.Api/Dockerfile
+    container_name: trail-server-api
+    user: "1654:1654"
+    restart: unless-stopped
+    depends_on:
+      trail-server-db:
+        condition: service_healthy
+      trail-server-migrate:
+        condition: service_completed_successfully
+    environment:
+      ASPNETCORE_URLS: http://0.0.0.0:8080
+      TrailServer__InstanceName: trail-server
+      TrailServer__Database__Enabled: "true"
+      TrailServer__Database__Host: trail-server-db
+      TrailServer__Database__Port: "5432"
+      TrailServer__Database__Name: trail_server
+      TrailServer__Database__Username: trail_server_api
+      TrailServer__Database__PasswordFile: /run/secrets/trail_server_db_api_password
+      TrailServer__Database__ConnectionTimeoutSeconds: "3"
+      TrailServer__Database__CommandTimeoutSeconds: "3"
+      TrailServer__OperatorNotes__WritesEnabled: "true"
+      TrailServer__OperatorNotes__MaximumListLimit: "100"
+      TrailServer__NamedAccounts__Enabled: "${TRAIL_SERVER_NAMED_ACCOUNTS_ENABLED:-false}"
+      TrailServer__Maps__Enabled: "${TRAIL_SERVER_MAPS_ENABLED:-true}"
+      TrailServer__Maps__RootDirectory: /var/lib/trail-server/maps
+      # Only for going back to a version from before 2027: its updater reads here that maps were on.
+      TrailServer__MapPackages__Enabled: "true"
+      TrailServer__Maps__OpenOnLocalNetwork: "${TRAIL_SERVER_MAPS_OPEN_ON_LOCAL_NETWORK:-true}"
+      # Board firmware for Server > Install firmware (a trial). Read only.
+      TrailServer__Firmware__RootDirectory: /var/lib/trail-server/firmware
+      TrailServer__Settings__File: /var/lib/trail-server/settings/settings.json
+      TrailServer__AdminAccess__Enabled: "true"
+      TrailServer__AdminAccess__TokenFile: /run/secrets/trail_server_admin_token
+      # Development Gateway link (docs/contracts/gateway-link-dev.md): LAN WebSocket on port 80.
+      TrailServer__GatewayLink__Enabled: "${TRAIL_SERVER_GATEWAY_LINK_ENABLED:-true}"
+      # The Gateways' secure link: TLS with the server's own certificate, kept beside the file below.
+      TrailServer__GatewayLink__SecureUrl: https://0.0.0.0:8443
+      # People's last positions and the group messages, kept over a restart.
+      TrailServer__GatewayLink__StateFile: /var/lib/trail-server/settings/live-state.json
+    secrets:
+      - trail_server_db_api_password
+      - trail_server_admin_token
+    volumes:
+      - /var/lib/trail-server/maps:/var/lib/trail-server/maps:rw
+      - /var/lib/trail-server/firmware:/var/lib/trail-server/firmware:ro
+      # The admin screen's settings, with the server's own location, and the kept positions and messages.
+      # Not in the database; the daily backup copies this folder.
+      - /var/lib/trail-server/settings:/var/lib/trail-server/settings:rw
+    ports:
+      - "127.0.0.1:5080:8080"
+      # trail-server-gateway-tls.socket on the host passes port 8443 on to this one.
+      - "127.0.0.1:5443:8443"
+    networks:
+      - edge
+      - database
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+volumes:
+  trail_server_postgres_data:
+    name: trail-server-postgres-data
+
+networks:
+  edge:
+  database:
+    internal: true
+
+secrets:
+  trail_server_db_bootstrap_password:
+    file: /etc/trail-server/secrets/database-bootstrap-password
+  trail_server_db_bootstrap_pgpass:
+    file: /etc/trail-server/secrets/database-bootstrap-pgpass
+  trail_server_db_migration_password:
+    file: /etc/trail-server/secrets/database-migration-password
+  trail_server_db_migration_pgpass:
+    file: /etc/trail-server/secrets/database-migration-pgpass
+  trail_server_db_api_password:
+    file: /etc/trail-server/secrets/database-api-password
+  trail_server_admin_token:
+    file: /etc/trail-server/secrets/admin-token
