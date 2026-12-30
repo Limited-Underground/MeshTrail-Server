@@ -15,6 +15,9 @@ The same command updates an installed server. It:
 5. switches the daily backup on and makes the first one;
 6. checks the result with `verify-app.sh`.
 
+The server needs the internet for this, also to go back to an earlier version. Without it the installer stops at step 2,
+and the version that is running keeps running.
+
 It ends with `TRAIL_SERVER_APP_RESULT=PASS`. Anything else means that it stopped, and it says where.
 
 Then open `http://<server>/` for the map and `http://<server>/admin.html` for the admin screen. Read the admin code on

@@ -24,15 +24,22 @@ readonly KIOSK_FILES=(/usr/local/libexec/trail-server-kiosk /usr/local/sbin/trai
 undo_notes() {
   if [[ ! -d "${HOSTBACKUP}" && "${resumed:-}" != yes ]]; then echo 'Nothing on the server was changed.'; return 0; fi
   echo
-  if [[ "${resumed:-}" == yes ]]; then echo 'Undo the application: use the notes that the first run printed.'
-  else
-    echo "Undo the application: cd ${running} && sudo ./deploy/app/install-app.sh"
-    echo "  A release from before 2026-12-26 ignores 'Only admins see positions': everyone on the Wi-Fi sees them and the messages again."
-    echo "  A release from before 1.2.0 has no encrypted pages: signing in works without encryption again, also if you had switched that off."
-    echo "  The certificate stays on the server for later. Devices that were set up need nothing new when you update again."
-    echo "  A release from before 2026-12-29 has no secure link: Gateways with a certificate cannot connect, and the plain link takes their names from anyone."
+  if [[ "${resumed:-}" == yes ]]; then
+    # Kept by the run that began this update, also when the power went before it could print them.
+    local first; first="$(find /var/backups/trail-server -maxdepth 2 -path '*/host-files-*/undo-'"${COMMIT}"'.txt' | sort | tail -n 1)"
+    if [[ -n "${first}" ]]; then cat "${first}"; else echo 'To undo: use the notes that the first run printed.'; fi
+    return 0
   fi
+  echo "Undo the application: cd ${running} && sudo ./deploy/app/install-app.sh"
+  echo "  A release from before 2026-12-26 ignores 'Only admins see positions': everyone on the Wi-Fi sees them and the messages again."
+  echo "  A release from before 1.2.0 has no encrypted pages: signing in works without encryption again, also if you had switched that off."
+  echo "  After you update again, look at Server > Access: signing in without encryption can be on again."
+  echo "  The certificate stays on the server for later. Devices that were set up need nothing new when you update again."
+  echo "  A release from before 2026-12-29 has no secure link: Gateways with a certificate cannot connect, and the plain link takes their names from anyone."
   [[ "${retried:-}" != yes ]] || echo 'An earlier attempt stopped. If its notes named kiosk files, use those: they are the older ones.'
+  if [[ ! -e "${running}/server/TrailServer.Api/wwwroot/setup.html" ]]; then
+    echo 'Remove the setup page, which that release does not have: sudo rm -f /var/www/trail-server/setup.html /var/www/trail-server/setup.js'
+  fi
   [[ ! -e "${HOSTBACKUP}/trail-server-kiosk" ]] || echo "Undo the kiosk files: sudo cp -a ${HOSTBACKUP}/trail-server-kiosk /usr/local/libexec/; sudo cp -a ${HOSTBACKUP}/trail-server-kiosk-capture /usr/local/sbin/; sudo cp -a ${HOSTBACKUP}/index.html /var/www/trail-server/"
   if [[ -e "${HOSTBACKUP}/nftables.conf" ]] && ! grep -Fq '{ 22, 80, 443, 8443 }' "${HOSTBACKUP}/nftables.conf"; then
     local close='trail-server-web-tls.socket'
@@ -46,7 +53,10 @@ echo '== 1. Check the package arrived intact'
 (cd -- "${DIR}" && sha256sum --check --strict SHA256SUMS)
 
 echo '== 2. Current state (read only)'
-api_dir="$(docker inspect --format '{{index .Config.Labels "com.docker.compose.project.working_dir"}}' trail-server-api)"
+# By its label, not its name: a power cut while it is being replaced can leave it with a temporary name.
+api_id="$(docker ps --all --latest --quiet --filter label=com.docker.compose.service=trail-server-api)"
+[[ -n "${api_id}" ]] || { echo "The application is not there. In the folder of the release you had, run: sudo ./deploy/app/install-app.sh. Then run this again."; false; }
+api_dir="$(docker inspect --format '{{index .Config.Labels "com.docker.compose.project.working_dir"}}' "${api_id}")"
 running="${api_dir%/deploy/app}"
 [[ "${api_dir}" == /*/*/deploy/app && -d "${running}" ]] \
   || { echo "Cannot tell which release is running (${api_dir:-none})."; false; }
@@ -91,6 +101,7 @@ bash -n "${RELEASE}/deploy/app/install-app.sh" "${RELEASE}/deploy/app/app-profil
   select_app_profile /etc/trail-server/host-profile.env /etc/caddy/Caddyfile
   echo "New release accepts the live host profile (${app_profile})"
 )
+sync --file-system "${RELEASE}" # whole on the disk before anything runs from it
 echo "Unpacked to ${RELEASE}"
 
 echo '== 4. Verified database backup with the running release (the API pauses briefly)'
@@ -100,20 +111,21 @@ bash "${running_backup}"
 
 echo '== 5. Save and update the kiosk and host page files'
 install -d -m 0700 "${HOSTBACKUP}"
-cp -a "${KIOSK_FILES[@]}" "${HOSTBACKUP}/"
+cp -a "${KIOSK_FILES[@]}" /etc/nftables.conf "${HOSTBACKUP}/"
+undo_notes > "${HOSTBACKUP}/undo-${COMMIT}.txt"
+sync "${HOSTBACKUP}/undo-${COMMIT}.txt"
 install -m 0755 "${RELEASE}/deploy/host/files/trail-server-kiosk" /usr/local/libexec/trail-server-kiosk
 install -m 0755 "${RELEASE}/deploy/host/files/trail-server-kiosk-capture" /usr/local/sbin/trail-server-kiosk-capture
 install -m 0644 "${RELEASE}/deploy/host/files/index.html" /var/www/trail-server/index.html
 sha256sum "${KIOSK_FILES[@]}"
-echo "Old kiosk files saved in ${HOSTBACKUP}"
+echo "Old kiosk files and the steps to undo saved in ${HOSTBACKUP}"
 fi
 
 echo '== 6. Update the server application (builds, restarts, then verifies itself)'
 (cd -- "${RELEASE}" && ./deploy/app/install-app.sh)
 
 echo '== 7. Open port 443 for the encrypted pages and 8443 for the secure link of the Gateways (the firewall keeps them to the local network)'
-install -d -m 0700 "${HOSTBACKUP}"
-cp -a /etc/nftables.conf "${HOSTBACKUP}/"
+if [[ ! -e "${HOSTBACKUP}/nftables.conf" ]]; then install -d -m 0700 "${HOSTBACKUP}"; cp -a /etc/nftables.conf "${HOSTBACKUP}/"; fi
 if ! grep -Fq 'tcp dport { 22, 80, 443, 8443 }' /etc/nftables.conf; then
   # Changed in place: whatever else was set in it stays.
   cp -a /etc/nftables.conf /etc/nftables.conf.new # its owner and mode
