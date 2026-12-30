@@ -305,6 +305,19 @@ test("create stops at four groups", { skip }, async () => {
   await press("Cancel");
 });
 
+test("a text the Gateway has no room for: both reasons, and the text stays", { skip }, async () => {
+  await press("Messages");
+  gateway.answer = m => m.command === "group.send" ? "busy" : null;
+  await write("Back at noon");
+  await page.run(`columns.get(${js(family().id)}).send.click()`);
+  await shows("notice", "This text was not sent. Someone may be joining: try again in 3 minutes.");
+  await shows("notice", 'full of "Need assistance" texts for people out of reach');
+  assert.equal(await written(), "Back at noon");
+  await shot("busy");
+  gateway.answer = null;
+  await write("");
+});
+
 test("one announcement to several groups, and who did not get it", { skip }, async () => {
   await press("Messages");
   gateway.answer = m => m.command === "group.send" && gateway.groups.get(m.group).name === "Camp" ? "busy" : null;
