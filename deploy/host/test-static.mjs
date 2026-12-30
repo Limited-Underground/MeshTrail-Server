@@ -48,8 +48,8 @@ for (const packageName of ["caddy", "chromium", "docker-compose", "docker.io", "
 
 assert.ok(firewall.includes("policy drop"), "firewall must default deny inbound traffic");
 assert.ok(firewall.includes("__TRAIL_LAN_CIDR__"), "firewall must require the site LAN CIDR");
-assert.match(firewall, /tcp dport \{ 22, 80, 8443 \}/, "firewall must limit the LAN TCP surface");
-assert.ok(!firewall.match(/tcp dport.*\b(443|5432|3000|5000|8080)\b/), "firewall exposes an unaccepted TCP port");
+assert.match(firewall, /tcp dport \{ 22, 80, 443, 8443 \}/, "firewall must limit the LAN TCP surface");
+assert.ok(!firewall.match(/tcp dport.*\b(5432|3000|5000|8080)\b/), "firewall exposes an unaccepted TCP port");
 
 assert.ok(placeholder.includes("This is not an operational Trail Server"), "placeholder must reject an operational claim");
 assert.ok(placeholder.includes('fetch("/api/health"'), "development console must query the same-origin API health route");

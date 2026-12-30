@@ -4,6 +4,7 @@ using Microsoft.Extensions.Options;
 using TrailServer.Api.Configuration;
 using TrailServer.Api.Radio;
 using TrailServer.Api.Security;
+using TrailServer.Api.Web;
 
 namespace TrailServer.Api.GatewayLink;
 
@@ -37,14 +38,14 @@ public sealed class LinkAwareRadioStatus(GatewayLinkHub hub) : IServerRadioStatu
 public static class GatewayLinkEndpoints
 {
     // Its certificate has to be there before the server opens its ports, so this does not wait for the others.
-    public static void AddSecureGatewayLink(this WebApplicationBuilder builder)
+    public static void AddSecureGatewayLink(this WebApplicationBuilder builder, WebCertificate web)
     {
         var options = builder.Configuration.GetSection(GatewayLinkOptions.SectionName).Get<GatewayLinkOptions>() ?? new();
         string Kept(string name) => options.StateFile.Length > 0 ? Path.Combine(Path.GetDirectoryName(Path.GetFullPath(options.StateFile))!, name) : "";
         var keys = new GatewayKeys(Kept("gateway-keys.json"));
         keys.Load();
         var link = SecureLink.Open(options.Enabled ? options.SecureUrl : "", Kept(SecureLink.FileName), keys.Entries.Count > 0 || keys.LostUtc is not null);
-        link.Listen(builder, TimeSpan.FromSeconds(Math.Clamp(options.HelloSeconds, 1, 120)));
+        link.Listen(builder, TimeSpan.FromSeconds(Math.Clamp(options.HelloSeconds, 1, 120)), web);
         builder.Services.AddSingleton(keys);
         builder.Services.AddSingleton(link);
     }

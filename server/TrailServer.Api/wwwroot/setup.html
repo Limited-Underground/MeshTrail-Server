@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer">
+<title>Set up this device</title>
+<link rel="stylesheet" href="/admin.css">
+</head>
+<body>
+<div id="app" class="out"><main>
+<div class="signin setup">
+  <svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" stroke="none" d="M4 25 12 9l5 9 3-5 8 12z"/><path d="M16 5.500a8 8 0 0 1 8 5M16 1.500a12 12 0 0 1 11.500 8"/></svg>
+  <h1>Set up this device for the admin screen</h1>
+  <p>Do this once on every phone and computer you manage the server from. It takes a few minutes. Nobody needs it just to look at the map.</p>
+  <p id="ready" class="warn" role="status"></p>
+  <div id="which" class="row" role="group" aria-label="This device"></div>
+  <ol id="steps"></ol>
+  <details><summary>Is it safe to add this?</summary>
+    <p><b>What it allows.</b> This device will trust pages that your server's certificate vouches for, but only at addresses on a home network: those that start with 10, 192.168, or 172.16 to 172.31. It is not valid for websites on the internet. That limit is part of your server's own certificate. One that somebody swapped may not have it, so always compare the check code.</p>
+    <p><b>What it doesn't do.</b> The server can't see what you do on other pages, and nothing else on this device changes.</p>
+    <p><b>What could go wrong.</b> A private key belongs to this certificate. Somebody who breaks into the server and takes that key could imitate pages on your home network to this device, such as your router's. The key stays on the server. It is never sent, and it isn't in the nightly backups.</p>
+    <p>Set up devices on your own network, not on a Wi-Fi you share with people you don't know. Remove the certificate when you stop using this device to manage the server.</p>
+  </details>
+  <details><summary>Remove it from this device</summary><ol id="remove" class="steps"></ol></details>
+  <a class="btn" href="/map.html">Just view the map</a>
+</div>
+</main></div>
+<script src="/setup.js"></script>
+</body>
+</html>

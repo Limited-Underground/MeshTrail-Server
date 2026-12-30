@@ -83,7 +83,7 @@ sudo ./deploy/host/verify-host.sh
 ```
 
 It ends with `HOST_PROFILE_RESULT=PASS`. From another computer on your network, `http://<server>/` and SSH must
-answer. Port 8443, for the secure link of the Gateways, answers once the application is installed. Other ports must not.
+answer. Ports 443, for the encrypted admin screen, and 8443, for the secure link of the Gateways, answer once the application is installed. Other ports must not.
 
 ## The screen on the server
 
@@ -178,7 +178,8 @@ there, which:
    `backup-database.sh`, whose verifier matches the live app;
 5. saves, then replaces, the kiosk launcher, capture tool and host page;
 6. runs the new `install-app.sh` (which verifies itself);
-7. opens port 8443 for the secure link of the Gateways, on the local network only, if it is not open yet;
+7. opens port 443 for the encrypted admin screen and 8443 for the secure link of the Gateways, on the local network only,
+   if they are not open yet;
 8. runs `verify-host.sh`, prints undo commands and reboots only if everything passed.
 
 Any failure stops the script before the next step. An unpacked folder left by a stopped attempt is moved to a hidden

@@ -1,13 +1,16 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 # For certificate-limit.yml, on GitHub's Linux machines: a new Android phone in Google's emulator.
-readonly MADE="$1" TOOLS="${ANDROID_HOME}/cmdline-tools/latest/bin" IMAGE='system-images;android-35;google_apis;x86_64'
+readonly MADE="$1" TOOLS="${ANDROID_HOME}/cmdline-tools/latest/bin" IMAGE="system-images;android-${2};google_apis;x86_64"
+# The tool that makes the phone and the one that starts it otherwise look in different folders on these machines.
+export ANDROID_AVD_HOME="${HOME}/.android/avd"; mkdir -p "${ANDROID_AVD_HOME}"
 export PATH="${PATH}:${ANDROID_HOME}/platform-tools:${ANDROID_HOME}/emulator"
 yes | "${TOOLS}/sdkmanager" --licenses > /dev/null || true
 "${TOOLS}/sdkmanager" --install "${IMAGE}" emulator platform-tools > /dev/null
 echo no | "${TOOLS}/avdmanager" create avd --name limit --package "${IMAGE}" --device pixel_7 --force
 emulator -avd limit -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 > /tmp/emulator.log 2>&1 &
-timeout 300 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+trap '[[ $? -eq 0 ]] || tail -30 /tmp/emulator.log' EXIT
+timeout 600 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
 adb root; sleep 3; adb wait-for-device
 # Where Android keeps the certificates a person adds in Settings.
 for which in limited control; do

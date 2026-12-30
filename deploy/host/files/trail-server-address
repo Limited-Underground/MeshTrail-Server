@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+# Tells the server its own addresses, for the certificate of its encrypted pages: the container it runs in cannot see
+# them. Runs all the time (trail-server-address.service) and writes the file again when an address changes.
+
+readonly PLACE='/var/lib/trail-server' FILE='/var/lib/trail-server/settings/addresses'
+
+[[ ${EUID} -eq 0 ]] || { echo 'Run as root.' >&2; exit 1; }
+umask 077
+
+write() {
+  local now new
+  now="$(ip -4 -oneline address show scope global up | awk '$2 !~ /^(docker|br-|veth|virbr)/ { sub("/.*", "", $4); print $4 }' | sort -u)"
+  # Between two addresses the last one stays: the certificate for it does no harm.
+  [[ -n "${now}" && -d "${PLACE}/settings" ]] || return 0
+  if [[ -f "${FILE}" && ! -L "${FILE}" && "$(head -c 4096 -- "${FILE}")" == "${now}" ]]; then return 0; fi
+  # Made in a folder of root and moved into place, and nothing else done to it by name: the settings folder belongs to
+  # the server's own account, which could put a link there.
+  new="$(mktemp "${PLACE}/.addresses.XXXXXX")"
+  printf '%s\n' "${now}" > "${new}"
+  chmod 0644 "${new}"
+  mv --force --no-target-directory -- "${new}" "${FILE}" || rm -f -- "${new}"
+}
+
+rm -f -- "${PLACE}"/.addresses.*
+write
+[[ "${1:-}" != once ]] || exit 0
+# Also every five minutes, in case a change was missed.
+ip -4 -oneline monitor address | while true; do
+  read -r -t 300 _ || [[ $? -gt 128 ]] || exit 1
+  write
+done

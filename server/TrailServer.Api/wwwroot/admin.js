@@ -19,6 +19,7 @@ let settingsSaves = 0;     // counts saves, to drop an answer asked for before t
 let placeShown = null;     // the saved place as last put in the boxes, to tell an edited one
 let audio = null;          // the alarm's sound
 let stateAsked = 0, stateShown = 0; // the state: how often it was asked for, and which answer is shown
+let secure = null;         // what the server says about its encrypted pages; needs no sign-in
 let signedIn = 0;          // counts sign-outs, so a late answer from before one is dropped
 const muted = new Set();       // alarms silenced on this device: id and how often they had asked
 const told = new Map();        // group -> how far its end went, or 'unknown'
@@ -408,7 +409,9 @@ async function call(path, options = {}) {
     ...(options.body ? { body: JSON.stringify(options.body) } : {}) });
   if (response.status === 204) return null;
   const answer = await response.json().catch(() => null);
-  if (!response.ok) throw Object.assign(new Error(String(response.status)), { status: response.status, code: answer?.code, wait: answer?.waitSeconds });
+  // Signing in without encryption was switched off while this page was open: its own sign-in is over too.
+  const over = answer?.code === 'secure_page_needed' && path !== 'session';
+  if (!response.ok) throw Object.assign(new Error(String(response.status)), { status: over ? 401 : response.status, code: answer?.code, wait: answer?.waitSeconds });
   return answer;
 }
 
@@ -1385,11 +1388,11 @@ async function checkDelivery() {
 
 // ---- inviting ----
 
-function drawQr(text) {
+function drawQr(text, canvas = byId('qr')) {
   const qr = qrcode(0, 'L');
   qr.addData(text, 'Byte');
   qr.make();
-  const canvas = byId('qr'), size = qr.getModuleCount(), quiet = 4, scale = 6;
+  const size = qr.getModuleCount(), quiet = 4, scale = 6;
   canvas.width = canvas.height = (size + quiet * 2) * scale;
   const ink = canvas.getContext('2d');
   ink.fillStyle = '#fff';
@@ -1475,8 +1478,60 @@ function showSet(id, focus = false) {
     if (tab === id && focus) button.focus();
   }
   if (id === 'map' && state) void readMaps();
+  if (id === 'access' && state) void readSecure();
   if (id === 'firmware' && state) renderFirmware();
   if (state && !byId('settings').hidden) keepHash();
+}
+
+// ---- the encrypted pages ----
+
+const encrypted = location.protocol === 'https:';
+const webAddress = () => secure?.addresses.includes(location.hostname) ? location.hostname : secure?.addresses[0];
+const securePage = () => 'https://' + webAddress() + (secure.port === 443 ? '' : ':' + secure.port) + '/admin.html';
+const setupPage = () => encrypted ? 'http://' + webAddress() + '/setup.html' : location.origin + '/setup.html';
+
+async function readSecure() {
+  try {
+    const response = await fetch('/api/web/v1/secure', { cache: 'no-store', credentials: 'omit', signal: AbortSignal.timeout(8000) });
+    if (response.ok) secure = await response.json();
+  } catch { /* the page then says nothing about it */ }
+  renderPlain();
+  if (state) renderWeb();
+}
+
+// Above the box for the code, on a page that is not encrypted. On the server itself nothing goes over the Wi-Fi.
+function renderPlain() {
+  const here = globalThis.isSecureContext, closed = !encrypted && !here && secure?.plainSignIn === false;
+  for (const id of ['code-box', 'signin-go', 'code-note']) byId(id).hidden = closed;
+  byId('code').disabled = closed;
+  byId('plain').hidden = encrypted || here || !secure;
+  if (byId('plain').hidden) return;
+  put('plain', el('b', {}, closed ? 'Sign in on the secure page' : "This page isn't encrypted"),
+    el('p', {}, closed ? 'This server takes the admin code only there. A new phone or computer has to be set up once.' : 'Somebody on this Wi-Fi could read the code you type.' + (secure.ready ? '' : " The server's encrypted pages aren't ready yet.")),
+    secure.ready ? el('div', { className: 'row' }, closed ? el('a', { className: 'btn pri', href: securePage() }, 'Open the secure page') : null, el('a', { className: 'btn', href: '/setup.html' }, 'Set up this device')) : null);
+}
+
+function renderWeb() {
+  const ready = secure?.ready === true, plain = state.settings.plainSignIn, problem = state.web?.problem;
+  byId('web-this').textContent = location.origin + (encrypted ? ', encrypted.' : ', not encrypted.')
+    + (ready || !problem || problem === 'off' ? '' : problem === 'no_address' ? " The server doesn't know its own address yet, so there is no secure page." : " The server's certificate can't be used, so there is no secure page. The installation guide says what to do.");
+  put('web-device', encrypted ? el('span', { className: 'done' }, 'Set up') : ready ? el('a', { className: 'btn', href: '/setup.html' }, 'Set up this device') : null);
+  byId('web-other').textContent = ready ? 'On that device, open ' + setupPage() + ' and follow the steps.' : 'Not possible until the secure page works.';
+  put('web-add', ready ? el('button', { type: 'button', className: 'btn', data: { key: 'web-add' }, on: openAddDevice }, 'Show the QR code') : null);
+  byId('web-plain-why').textContent = !plain ? 'Off. The admin code is taken only on the secure page.'
+    : 'Switch it off when every device you manage the server from is set up.' + (encrypted ? '' : " You can only do that on the secure page, so you can't lock yourself out.");
+  put('web-plain', el('button', { type: 'button', className: 'btn', disabled: saving || (plain && !encrypted), data: { key: 'web-plain' }, on: () => void saveSettings({ plainSignIn: !plain }) }, plain ? 'Switch off' : 'Switch on'));
+}
+
+// The code only from an encrypted page (the server sends it nowhere else); without it, the server's own screen has it.
+function codeLines(check) {
+  return el('dl', { className: 'codes' }, el('dt', {}, 'Phone or Mac'), el('dd', {}, check.others), el('dt', {}, 'Windows'), el('dd', {}, check.windows));
+}
+function openAddDevice() {
+  byId('setup-address').textContent = setupPage();
+  drawQr(setupPage(), byId('setup-qr'));
+  put('setup-codes', state.web?.check ? el('p', {}, 'It asks you to compare a check code. This is the right one:') : el('p', {}, "It asks you to compare a check code. The screen connected to the server shows it."), state.web?.check ? codeLines(state.web.check) : null);
+  byId('add-device').showModal();
 }
 
 const settingsPlace = () => byId('lat').value + '|' + byId('lon').value;
@@ -1491,6 +1546,7 @@ function renderSettings() {
     ...(state.settings.location ? [null, { text: 'Remove the location', bad: true, off: saving, run: () => { closePlace(); void saveSettings({ location: null }); } }] : [])] },
     el('span', { className: 'dd-v' }, place ? 'Set on the map' : 'Not set'), icon('down')));
   put('units', choice('units', 'Distance units', () => UNITS, () => state.settings.units, v => void saveSettings({ units: v })));
+  renderWeb();
   put('seen', toggle('seen', 'Show positions only to admins', positionsAdminsOnly, saving, on => void saveSettings({ positionsAdminsOnly: on })));
   const choosable = activeGroups().filter(x => x.g.positionGroups && x.group.rule !== 'off'), open = choosable.filter(x => x.group.readOnlyMap);
   byId('public-groups-why').textContent = choosable.length ? '' : activeGroups().length ? "Needs newer Gateway firmware. Until then nobody shows on the public map." : 'No groups yet.';
@@ -1504,7 +1560,7 @@ function renderSettings() {
   put('health', factLine('Version', versionText(state.version)), Number.isFinite(state.upSeconds) ? factLine('Running for', upText(state.upSeconds)) : null, factLine('Gateways', connected + ' connected'), factLine('Last backup', last ? clockOrDay(last) : 'None yet'),
     factLine('Messages', kept ? 'Being saved' : 'Not being saved'), factLine('Clock', clock(serverNow()) + (Math.abs(clockOffset) > CLOCK_OFF_MS ? ', differs from this device' : ', same as this device')), factLine('Address', location.host));
   const advice = (title, detail) => el('li', {}, icon('warn'), el('div', {}, el('b', {}, title), el('small', {}, detail)));
-  put('advice', location.protocol === 'https:' ? null : advice("Web access isn't encrypted", 'Use this server only on a network you trust'), advice('Backups stay on this disk', 'Copy them to another computer to keep them safe'));
+  put('advice', encrypted ? null : advice("Web access isn't encrypted", 'Set up this device under Access'), advice('Backups stay on this disk', 'Copy them to another computer to keep them safe'));
   // The boxes follow the server (someone may save from another device) until they are edited.
   if (placeShown !== null && settingsPlace() !== placeShown) return;
   byId('lat').value = place ? String(place.lat) : '';
@@ -1588,7 +1644,7 @@ async function savePlace(event) {
 
 // Only what was changed; the rest stays as the server has it. After lost settings, all of it, so that they count as checked.
 async function saveSettings(change, saved = () => {}) {
-  const now = state.settings, body = state.storage.settingsLost ? { location: typedPlace(), units: now.units, positionsAdminsOnly: now.positionsAdminsOnly, ...change } : change;
+  const now = state.settings, body = state.storage.settingsLost ? { location: typedPlace(), units: now.units, positionsAdminsOnly: now.positionsAdminsOnly, plainSignIn: now.plainSignIn, ...change } : change;
   const mine = signedIn;
   saving = true;
   settingsSaves++;
@@ -1694,6 +1750,8 @@ function showSignIn(message = '', byHand = false) {
   for (const tab of TABS) byId(tab).hidden = true;
   byId('signin-error').textContent = message;
   if (byId('signin').hidden) { byId('signin').hidden = false; byId('code').focus(); }
+  put('setup-codes');
+  void readSecure();
   clearBoard();
   clearHome();
   clearSearch();
@@ -1760,6 +1818,7 @@ async function signIn(event) {
   } catch (error) {
     byId('signin-error').textContent = error.status === 401 ? 'That code is not right. Check that you copied all 64 characters.'
       : error.status === 429 ? 'Too many wrong codes from this device. Try again in ' + waitText(error.wait) + '.'
+      : error.code === 'secure_page_needed' ? 'Sign in on the secure page instead.'
       : error.status === 503 ? 'Admin sign-in is switched off on this server.' : 'The server did not answer. Try again.';
   }
 }

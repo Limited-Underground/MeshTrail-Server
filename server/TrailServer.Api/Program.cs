@@ -8,6 +8,7 @@ using TrailServer.Api.Persistence;
 using TrailServer.Api.Radio;
 using TrailServer.Api.Security;
 using TrailServer.Api.Maps;
+using TrailServer.Api.Web;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.WebHost.ConfigureKestrel(options =>
@@ -49,7 +50,7 @@ builder.Services
     .ValidateOnStart();
 builder.Services.AddSingleton<AdminAccessToken>();
 builder.Services.AddSingleton<SignInGuard>();
-builder.AddSecureGatewayLink();
+builder.AddSecureGatewayLink(builder.AddWebPages());
 builder.Services.AddGatewayLink(builder.Configuration);
 
 builder.Services.AddManagedRecords(builder.Configuration);
@@ -86,6 +87,7 @@ if (configuredOperatorNotes.WritesEnabled && !configuredAdminAccess.Enabled)
 }
 
 app.UseSecureLinkOnly(); // before anything else that answers
+app.UseWebPages();
 
 app.Use(async (context, next) =>
 {
@@ -123,6 +125,7 @@ app.Use(async (context, next) =>
 
 app.MapGatewayLink();
 app.MapGatewayAdmin();
+app.MapWebPages();
 
 app.MapGet("/api/health", async (
     IServerRadioStatus radio,

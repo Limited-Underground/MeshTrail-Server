@@ -12,6 +12,6 @@ table inet trail_server {
     udp sport 67 udp dport 68 accept
     ip protocol icmp accept
     ip6 nexthdr ipv6-icmp accept
-    ip saddr __TRAIL_LAN_CIDR__ tcp dport { 22, 80, 8443 } ct state new accept
+    ip saddr __TRAIL_LAN_CIDR__ tcp dport { 22, 80, 443, 8443 } ct state new accept
   }
 }

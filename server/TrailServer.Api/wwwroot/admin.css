@@ -187,13 +187,23 @@ tr.is-late td:first-child{box-shadow:inset 5px 0 var(--bad)}tr.is-late{backgroun
 .signin{flex:none;display:grid;gap:14px;align-content:safe center;width:min(470px,100%);min-height:100%;max-height:100%;overflow:auto;padding:40px;background:var(--rail);--ctl:42px}
 .signin .logo{width:52px;height:52px}.signin h1{font-size:26px}.signin label{display:grid;gap:6px;font-weight:600}
 
+.plain{padding:11px 14px;background:var(--bg);border-left:4px solid var(--warn)}.plain .row{margin-top:10px}
+/* setting up a device (setup.html) */
+.signin.setup{width:min(700px,100%);gap:16px}.setup .btn[aria-pressed=true]{background:var(--sel);border-color:var(--acc)}.setup .btn[aria-disabled]{opacity:.5}
+.setup #steps{display:grid;gap:24px;counter-reset:s}.setup #steps>li{counter-increment:s;display:grid;grid-template-columns:34px minmax(0,1fr);gap:0 12px}
+.setup #steps>li::before{content:counter(s);width:30px;height:30px;border-radius:50%;background:var(--sel);font-weight:700;display:grid;place-items:center}
+.setup h2{padding-top:4px}.setup #steps p{margin-top:5px}.setup #steps .btn{margin-top:10px}.setup .how{list-style:disc;padding-left:20px;margin-top:10px;display:grid;gap:5px}.setup #steps .warn{margin-top:10px}
+.setup details{border-top:1px solid var(--line);padding-top:12px}.setup summary{cursor:pointer;font-weight:600}.setup details p{margin-top:8px;color:var(--mut)}.setup details p b{color:var(--ink)}
+.done{color:var(--ok);font-weight:600}.tabp .field+h2{margin-top:22px}
+.codes{margin-top:10px;display:grid;gap:2px}.codes dt{color:var(--mut)}.codes dd{text-align:left;font:600 17px/1.4 Consolas,ui-monospace,monospace;margin-bottom:6px}
+
 /* dialogs */
 dialog{border:0;padding:0;width:min(510px,calc(100vw - 24px));max-height:calc(100vh - 24px);overflow:auto;background:var(--panel);color:var(--ink);border-radius:8px;box-shadow:0 20px 70px rgba(0,0,0,.4)}dialog::backdrop{background:rgba(5,10,15,.6)}
 dialog header,dialog footer{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:14px 18px}dialog h2{font-size:19px}dialog footer{justify-content:flex-end;flex-wrap:wrap;border-top:1px solid var(--line)}
 .dlg-b{padding:0 18px 16px}.dlg-b .field{border:0;padding:8px 0}.hint{color:var(--mut);margin-top:8px}
 fieldset{border:0;margin:8px 0 0;padding:0}legend{padding:0}.choice{display:grid;grid-template-columns:auto 1fr;gap:10px;padding:7px 0;cursor:pointer}.choice b{font-weight:600}.choice input{width:16px;height:16px;margin:2px 0 0;accent-color:var(--acc)}
 .steps{list-style:decimal;margin:8px 0 0;padding-left:20px}.steps li{margin:4px 0}
-.qrw{display:flex;gap:18px;align-items:center}#qr{flex:none;width:min(230px,55vw);image-rendering:pixelated;background:#fff;border-radius:var(--r)}.left{margin-top:12px;font-size:18px}
+.qrw{display:flex;gap:18px;align-items:center}#qr,.qr{flex:none;width:min(230px,55vw);image-rendering:pixelated;background:#fff;border-radius:var(--r)}.left{margin-top:12px;font-size:18px}
 .code{display:block;margin-top:14px;font:15px/1.4 Consolas,monospace;resize:none}
 
 @media (max-width:1180px){
@@ -248,7 +258,7 @@ dialog.big{width:min(720px,calc(100vw - 24px))}dialog.big iframe{display:block;w
 .mapw{margin:0 0 14px;padding:14px 16px;background:var(--panel);border-left:4px solid var(--off)}.mapw.fine{border-color:var(--ok)}.mapw.bad{border-color:var(--bad);color:inherit}.mapw small{display:block;margin-top:8px;color:var(--mut)}
 .mapwt{display:flex;gap:14px;align-items:center;justify-content:space-between}.mapwt b{display:block;overflow-wrap:anywhere}
 .meter{height:8px;margin-top:12px;border-radius:4px;background:var(--field);overflow:hidden}.meter i{display:block;height:100%;background:var(--acc)}
-#map-list .ib{padding:0;justify-content:center}#map-list .ib .ic{stroke-width:3;flex:none}.sw-f{grid-template-columns:minmax(0,1fr) auto}#get-size .kv{margin:8px 0 0}
+#map-list .ib{padding:0;justify-content:center}#map-list .ib .ic{stroke-width:3;flex:none}.sw-f{grid-template-columns:minmax(0,1fr) auto}.sw-f small{overflow-wrap:anywhere}@media (max-width:760px){.sw-f:has(>.fc>.btn){grid-template-columns:1fr}}#get-size .kv{margin:8px 0 0}
 .use .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:11px}.use .acts .btn{margin-left:0}.ver{margin-bottom:24px}
 /* firmware for a board on this computer's USB port */
 #panel-firmware .tried{margin:0 0 16px}#fw-work .row{margin-top:14px}#fw-body h3{margin:24px 0 6px}#fw-body>h3:first-child{margin-top:0}#fw-body p{margin:0 0 10px;max-width:72ch}

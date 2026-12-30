@@ -102,14 +102,15 @@ EOF
 chmod 0644 /etc/trail-server/host-profile.env
 
 caddy validate --config /etc/caddy/Caddyfile
-install -m 0644 "${SCRIPT_DIR}/files/trail-server-gateway-tls.socket" "${SCRIPT_DIR}/files/trail-server-gateway-tls.service" /etc/systemd/system/
+install -m 0644 "${SCRIPT_DIR}/files/trail-server-gateway-tls.socket" "${SCRIPT_DIR}/files/trail-server-gateway-tls.service" \
+  "${SCRIPT_DIR}/files/trail-server-web-tls.socket" "${SCRIPT_DIR}/files/trail-server-web-tls.service" /etc/systemd/system/
 systemctl daemon-reload
-systemctl enable caddy docker lightdm nftables ssh trail-server-gateway-tls.socket
+systemctl enable caddy docker lightdm nftables ssh trail-server-gateway-tls.socket trail-server-web-tls.socket
 systemctl restart nftables
 systemctl restart docker
 systemctl restart caddy
 systemctl restart ssh
-systemctl restart trail-server-gateway-tls.socket
+systemctl restart trail-server-gateway-tls.socket trail-server-web-tls.socket
 systemctl set-default graphical.target
 
 printf '\nProvisioning complete. Reboot, configure the private router reservation, then run:\n'

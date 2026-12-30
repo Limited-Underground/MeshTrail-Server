@@ -34,7 +34,7 @@ function pick(name, value, now, change, ...inside) {
 }
 
 const whyNoUsb = () => navigator.serial ? null
-  : !isSecureContext ? ["This page can't reach a USB port from this address.", 'Browsers allow USB only on a secure page. On the computer the board is plugged into, open this page through a localhost address. The server\u2019s installation guide says how.']
+  : !isSecureContext ? ["This page can't reach a USB port from this address.", 'Browsers allow USB only on a secure page. On the computer the board is plugged into, open the secure page. Server > Access says how.']
     : ["This browser can't reach a USB port.", 'Open this page in Chrome or Edge on a computer. Phones, Safari and Firefox can\u2019t do it.'];
 
 function firmwareWork() {

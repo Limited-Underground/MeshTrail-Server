@@ -59,11 +59,12 @@
 <form id="signin" class="signin" hidden>
   <svg class="logo" aria-hidden="true"><use href="#i-logo"/></svg>
   <h1>Sign in to MeshTrail Server</h1>
-  <label for="code">Admin code<input id="code" type="password" autocomplete="current-password" required spellcheck="false"></label>
+  <div id="plain" class="plain" hidden></div>
+  <label for="code" id="code-box">Admin code<input id="code" type="password" autocomplete="current-password" required spellcheck="false"></label>
   <p id="signin-error" class="warn" role="alert"></p>
-  <button class="btn pri" type="submit">Sign in</button>
+  <button class="btn pri" type="submit" id="signin-go">Sign in</button>
   <a class="btn" href="/map.html">Just view the map</a>
-  <p class="mut">The code has 64 characters and was made when the server was installed. You stay signed in for 12 hours.</p>
+  <p class="mut" id="code-note">The code has 64 characters and was made when the server was installed. You stay signed in for 12 hours.</p>
   <p class="mut">This server runs on your own network and doesn't need the internet.</p>
 </form>
 
@@ -199,7 +200,12 @@
         <div class="field wide-f"><label class="fl" for="steps">What to do when somebody is late<small>One step per line, up to 8. They show beside whoever is late.</small></label><textarea id="steps" rows="8"></textarea><div class="row"><button id="steps-save" type="button" class="btn pri">Save steps</button><span id="steps-note" role="status"></span></div></div>
       </div>
       <div id="panel-access" class="tabp" role="tabpanel" aria-labelledby="set-access">
-        <div class="field"><div class="fl">Show positions only to admins<small>The public view keeps the map but hides people. The server's own screen shows the public view.</small></div><div class="fc" id="seen"></div></div>
+        <h2>Encrypted admin screen</h2>
+        <div class="field sw-f"><div class="fl">This device<small id="web-this"></small></div><div class="fc" id="web-device"></div></div>
+        <div class="field sw-f"><div class="fl">Add another phone or computer<small id="web-other"></small></div><div class="fc" id="web-add"></div></div>
+        <div class="field sw-f"><div class="fl">Sign-in without encryption<small id="web-plain-why"></small></div><div class="fc" id="web-plain"></div></div>
+        <h2>Who sees what</h2>
+        <div class="field sw-f"><div class="fl">Show positions only to admins<small>The public view keeps the map but hides people. The server's own screen shows the public view.</small></div><div class="fc" id="seen"></div></div>
         <div class="field"><div class="fl">Groups on the public map<small id="public-groups-why"></small></div><div class="fc" id="public-groups"></div></div>
       </div>
       <div id="panel-backups" class="tabp" role="tabpanel" aria-labelledby="set-backups">
@@ -478,6 +484,14 @@
     <p id="invite-note" role="status" aria-live="polite"></p>
   </div>
   <footer><button id="invite-close" class="btn" type="button" data-close>Close</button><button id="invite-again" class="btn pri" type="button" hidden>Make a new invite</button><button id="invite-copy" class="btn pri" type="button" autofocus>Copy invite text</button></footer>
+</dialog>
+
+<dialog id="add-device" aria-labelledby="add-device-title">
+  <header><h2 id="add-device-title">Add another phone or computer</h2><button type="button" class="ib" data-close aria-label="Close"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></header>
+  <div class="dlg-b"><div class="qrw"><canvas id="setup-qr" class="qr" role="img" aria-label="QR code with the address"></canvas><div>
+    <p>On that device, on the same Wi-Fi, scan this or open <b id="setup-address"></b> and follow the steps.</p>
+    <div id="setup-codes"></div></div></div></div>
+  <footer><button class="btn pri" type="button" data-close autofocus>Close</button></footer>
 </dialog>
 
 <dialog id="confirm" aria-labelledby="confirm-title" aria-describedby="confirm-body">
