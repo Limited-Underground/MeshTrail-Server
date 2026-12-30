@@ -160,6 +160,16 @@ static void AdministratorTokenAuthenticationFailsClosed()
         Require(!authenticator.Authenticate($"Bearer {token} "), "token with trailing whitespace accepted");
         Require(!authenticator.Authenticate($"Bearer {token.ToUpperInvariant()}"), "non-canonical token accepted");
 
+        const string kept = "82839443e50dc4b85aec749ef161364b5c7526aa13202915cbdcb9c974cb6220"; // printf 'meshtrail-admin-code-v1:%s' 0123456789ABCDEFGHJK | sha256sum
+        foreach (var typed in new[] { "01234-56789-ABCDE-FGHJK", "0123456789abcdefghjk", " o1234 56789 abcde fghjk ", "0I234-56789-ABCDE-FGHJK", "0l234-56789-ABCDE-FGHJK" })
+            Require(AdminAccessToken.FromShortCode(typed) == kept, "a short code must be the same however it is typed");
+        foreach (var typed in new[] { "", "01234-56789-ABCDE-FGHJ", "01234-56789-ABCDE-FGHJKM", "01234-56789-ABCDE-FGHJU", "01234_56789_ABCDE_FGHJK", kept, new string(' ', 5000) })
+            Require(AdminAccessToken.FromShortCode(typed) is null, "something else must not count as a short code");
+        File.WriteAllText(tokenFile, kept + "\n");
+        var shorter = new AdminAccessToken(Options.Create(new AdminAccessOptions { Enabled = true, TokenFile = tokenFile }));
+        Require(shorter.Authenticate("Bearer 01234-56789-abcde-fghjk") && shorter.Authenticate("Bearer " + kept), "the short code or the kept value was refused");
+        Require(!shorter.Authenticate("Bearer 01234-56789-abcde-fghjm") && !authenticator.Authenticate("Bearer 01234-56789-abcde-fghjk"), "a wrong short code was accepted");
+
         var guard = new SignInGuard(authenticator);
         const long minute = 60_000;
         (SignInGuard.Answer Answer, int WaitSeconds) Guess(long at, bool right = false, string device = "a") => guard.Try($"Bearer {(right ? token : new string('b', 64))}", device, at);

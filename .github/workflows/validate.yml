@@ -35,7 +35,7 @@ jobs:
       - name: Install dependencies
         run: npm ci
       - name: Validate shell syntax
-        run: bash -n deploy/host/install-host.sh deploy/host/verify-host.sh deploy/host/files/trail-server-kiosk deploy/host/files/trail-server-kiosk-capture deploy/host/files/trail-server-daily-backup deploy/host/files/trail-server-address tools/certificate-limit/android.sh deploy/host/update-release.sh deploy/app/install-app.sh deploy/app/verify-app.sh deploy/app/verify-persistence.sh deploy/app/backup-database.sh deploy/app/verify-backup-restore.sh deploy/app/test-container.sh
+        run: bash -n deploy/host/install-host.sh deploy/host/verify-host.sh deploy/host/files/trail-server-kiosk deploy/host/files/trail-server-kiosk-capture deploy/host/files/trail-server-daily-backup deploy/host/files/trail-server-address deploy/host/files/trail-server-new-admin-code tools/certificate-limit/android.sh deploy/host/update-release.sh deploy/app/install-app.sh deploy/app/verify-app.sh deploy/app/verify-persistence.sh deploy/app/backup-database.sh deploy/app/verify-backup-restore.sh deploy/app/test-container.sh
       - name: Run complete validation
         run: npm test
 

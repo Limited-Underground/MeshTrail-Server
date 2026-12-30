@@ -1506,7 +1506,7 @@ async function readSecure() {
 // Above the box for the code, on a page that is not encrypted. On the server itself nothing goes over the Wi-Fi.
 function renderPlain() {
   const here = globalThis.isSecureContext, closed = !encrypted && !here && secure?.plainSignIn === false;
-  for (const id of ['code-box', 'signin-go', 'code-note']) byId(id).hidden = closed;
+  for (const id of ['code-box', 'code-show', 'signin-go', 'code-note']) byId(id).hidden = closed;
   byId('code').disabled = closed;
   byId('plain').hidden = encrypted || here || !secure;
   if (byId('plain').hidden) return;
@@ -1817,16 +1817,23 @@ function showTab(id, focus = false) {
 }
 
 const waitText = s => s > 90 ? Math.ceil(s / 60) + ' minutes' : (s || 30) + ' seconds';
+// Four groups of five characters from another screen are easier to type when you see them.
+function showCode(on) {
+  byId('code').type = on ? 'text' : 'password';
+  byId('code-show').textContent = on ? 'Hide what I type' : 'Show what I type';
+  byId('code-show').setAttribute('aria-pressed', String(on));
+}
 async function signIn(event) {
   event.preventDefault();
   const code = byId('code').value.trim();
   try {
     await call('session', { method: 'POST', body: { code } });
     byId('code').value = '';
+    showCode(false);
     byId('signin-error').textContent = '';
     await refresh();
   } catch (error) {
-    byId('signin-error').textContent = error.status === 401 ? 'That code is not right. Check that you copied all 64 characters.'
+    byId('signin-error').textContent = error.status === 401 ? 'That code is not right. Check every character.'
       : error.status === 429 ? 'Too many wrong codes from this device. Try again in ' + waitText(error.wait) + '.'
       : error.code === 'secure_page_needed' ? 'Sign in on the secure page instead.'
       : error.status === 503 ? 'Admin sign-in is switched off on this server.' : 'The server did not answer. Try again.';
@@ -1835,6 +1842,7 @@ async function signIn(event) {
 
 function start() {
   byId('signin').addEventListener('submit', signIn);
+  byId('code-show').addEventListener('click', () => { showCode(byId('code').type === 'password'); byId('code').focus(); });
   byId('menu').addEventListener('beforetoggle', menuClosed);
   byId('menu').addEventListener('keydown', menuKeys);
   byId('table-toggle').addEventListener('click', toggleTable);

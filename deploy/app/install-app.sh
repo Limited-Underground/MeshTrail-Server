@@ -184,6 +184,9 @@ systemctl daemon-reload
 systemctl enable trail-server-address.service
 systemctl restart trail-server-address.service
 
+# Makes a new admin code and shows it on the server's own screen.
+install -m 0755 "${REPOSITORY_ROOT}/deploy/host/files/trail-server-new-admin-code" /usr/local/sbin/trail-server-new-admin-code
+
 # A backup every night: the database, the settings and the kept positions and messages.
 install -m 0755 "${REPOSITORY_ROOT}/deploy/host/files/trail-server-daily-backup" /usr/local/sbin/trail-server-daily-backup
 install -m 0644 "${REPOSITORY_ROOT}/deploy/host/files/trail-server-daily-backup.service" \

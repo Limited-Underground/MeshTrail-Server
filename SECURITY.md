@@ -32,7 +32,7 @@ The server is made for one trusted home or camp network and must not be reachabl
   the map, or leave out a group.
 - There is one admin code. After five wrong ones a device has to wait, longer each time, up to 15
   minutes. On the encrypted admin screen there is no wait: the server can't tell devices apart there, and nobody guesses
-  a code of 64 random characters.
+  one with at least 100 random bits.
 
 Backups hold positions, messages, account data and the private key of the gateway link, but not the one of the admin screen. They stay on the server and only root can read them; encrypt
 them before you copy them elsewhere.

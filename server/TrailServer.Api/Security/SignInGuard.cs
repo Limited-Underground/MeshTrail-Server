@@ -17,7 +17,7 @@ public sealed class SignInGuard(AdminAccessToken access)
     public enum Answer { Right, Wrong, Wait }
 
     // The encrypted pages come through a relay, which does not say from which device. One wait for all of them would let
-    // somebody who guesses keep the admin out, so there is none: the code has 64 random characters, which nobody guesses.
+    // somebody who guesses keep the admin out, so there is none: the code has at least 100 random bits, which nobody guesses.
     private const string NotKnown = "encrypted";
 
     // nowMs: from a clock that only goes forward, so setting the server's time cannot lengthen or end a wait.

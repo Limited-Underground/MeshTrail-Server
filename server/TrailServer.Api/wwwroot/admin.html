@@ -60,11 +60,12 @@
   <svg class="logo" aria-hidden="true"><use href="#i-logo"/></svg>
   <h1>Sign in to MeshTrail Server</h1>
   <div id="plain" class="plain" hidden></div>
-  <label for="code" id="code-box">Admin code<input id="code" type="password" autocomplete="current-password" required spellcheck="false"></label>
+  <label for="code" id="code-box">Admin code<input id="code" type="password" autocomplete="current-password" required spellcheck="false" autocapitalize="off"></label>
+  <button class="btn" type="button" id="code-show" aria-pressed="false">Show what I type</button>
   <p id="signin-error" class="warn" role="alert"></p>
   <button class="btn pri" type="submit" id="signin-go">Sign in</button>
   <a class="btn" href="/map.html">Just view the map</a>
-  <p class="mut" id="code-note">The code has 64 characters and was made when the server was installed. You stay signed in for 12 hours.</p>
+  <p class="mut" id="code-note">Capitals and dashes don't matter in a code of four groups. You stay signed in for 12 hours.</p>
   <p class="mut">This server runs on your own network and doesn't need the internet.</p>
 </form>
 

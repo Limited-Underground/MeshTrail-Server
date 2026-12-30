@@ -142,7 +142,7 @@
             <p>Stored on this server. Not transmitted to Trail devices. Administrator access is required, but this HTTP trusted-LAN prototype does not protect credentials from network interception. Do not enter personal, emergency, or sensitive information.</p>
             <form id="admin-auth-form" class="admin-auth-form">
               <label>Administrator access token
-                <input id="admin-token" name="adminToken" type="password" minlength="64" maxlength="64" pattern="[0-9a-f]{64}" required autocomplete="off" spellcheck="false" aria-describedby="admin-auth-result" />
+                <input id="admin-token" name="adminToken" type="password" minlength="20" maxlength="64" pattern="[0-9A-Za-z \-]{20,64}" required autocomplete="off" spellcheck="false" aria-describedby="admin-auth-result" />
               </label>
               <div class="note-actions"><button type="submit">Unlock notes</button><button id="clear-admin-token" type="button">Lock notes</button></div>
               <p id="admin-auth-result" class="note-result" role="status" aria-live="polite">Enter the server administrator token. It is held only in this page's memory and cleared from the field after submission.</p>
@@ -369,8 +369,8 @@
       async function unlockNotes(event) {
         event.preventDefault();
         const candidate = elements.adminToken.value;
-        if (!/^[0-9a-f]{64}$/.test(candidate)) {
-          lockNotes("Enter the exact 64-character lowercase hexadecimal administrator token.");
+        if (!/^[0-9A-Za-z -]{20,64}$/.test(candidate)) {
+          lockNotes("Enter the whole admin code.");
           return;
         }
 

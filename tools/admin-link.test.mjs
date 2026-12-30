@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 // The admin API against the real server and a fake dev-1 gateway: who may run commands,
 // what goes over the link, and that invite codes stay out of the log.
 import fs from "node:fs";
@@ -334,6 +335,17 @@ test("the last backup and its age reach the admin", async () => {
   assert.equal((await state()).storage.lastBackupUtc, null);
   fs.writeFileSync(path.join(folder, "last-backup"), "");
   assert.ok(Math.abs(Date.now() - Date.parse((await state()).storage.lastBackupUtc)) < 60000);
+});
+
+test("a code of four groups, typed in any way, on a server that keeps only what is worked out from it", async () => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), "trail-code-test-"));
+  fs.writeFileSync(path.join(folder, "admin-token"), createHash("sha256").update("meshtrail-admin-code-v1:0123456789ABCDEFGHJK").digest("hex"));
+  const other = await startServer({ folder });
+  try {
+    const signIn = async code => (await fetch(other.url + "/api/admin/v1/session", { method: "POST", headers: { "X-MeshTrail-Admin": "1", "Content-Type": "application/json" }, body: JSON.stringify({ code }) })).status;
+    for (const code of ["01234-56789-ABCDE-FGHJK", " o1234 56789 abcde fghjk"]) assert.equal(await signIn(code), 200, code);
+    for (const code of ["01234-56789-ABCDE-FGHJM", "01234-56789"]) assert.equal(await signIn(code), 401, code);
+  } finally { await other.stop(); fs.rmSync(folder, { recursive: true, force: true }); }
 });
 
 test("signing out ends the session", async () => {

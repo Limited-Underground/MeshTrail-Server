@@ -27,6 +27,22 @@ the server with:
 sudo cat /etc/trail-server/secrets/admin-token
 ```
 
+That one has 64 characters. For a shorter one, or when somebody else may know the code, make a new one:
+
+```sh
+sudo trail-server-new-admin-code
+```
+
+Then go to the screen connected to the server and press Enter there. It shows 20 characters in four groups, and it shows
+them nowhere else: not in a file, a log or your SSH window. The old code stops working and everybody is signed out. Write
+the new one down, sign in with it on your devices, then type `ok` there and press Enter. If the power fails while the code is being made,
+run the command again. The server keeps only a value worked out from the new code, so it can't show
+it again; if you lose it, make another. A version from before 1.3.0 does not know codes of 20 characters: after going back
+to one, sign in with the 64 characters in the file above.
+
+The 64-character value in the `admin-token` file also works for signing in, so keep that file as private as the code
+itself.
+
 Next, [download an offline map](../../docs/MAPS.md).
 
 There is also a trial of [installing firmware on a board from the browser](../../docs/INSTALL-FIRMWARE.md).
