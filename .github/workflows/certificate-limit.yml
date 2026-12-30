@@ -1,0 +1,123 @@
+name: Certificate limit
+
+# The certificate people add to their phones and computers must be good only for addresses on a home network.
+# This asks the devices themselves: Edge and Chrome on Windows, Safari on an iPhone (Apple's simulator) and on a Mac,
+# and Chrome on Android (Google's emulator). It runs when the certificate or this check changes.
+on:
+  workflow_dispatch:
+  push:
+    branches: [certificate-limit]
+  pull_request:
+    paths:
+      - server/TrailServer.Api/Web/WebCertificate.cs
+      - tools/certificate-limit/**
+      - .github/workflows/certificate-limit.yml
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    name: Windows
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - name: Make the certificates and trust both authorities
+        shell: pwsh
+        run: |
+          mkdir made
+          dotnet run tools/certificate-limit/make.cs -- made 192.168.50.1
+          if ($LASTEXITCODE) { throw 'not made' }
+          Import-Certificate made/limited.crt -CertStoreLocation Cert:\LocalMachine\Root
+          Import-Certificate made/control.crt -CertStoreLocation Cert:\LocalMachine\Root
+          Add-Content C:\Windows\System32\drivers\etc\hosts "`n127.0.0.1 public-site.example"
+          New-NetIPAddress -InterfaceAlias 'Loopback Pseudo-Interface 1' -IPAddress 192.168.50.1 -PrefixLength 32
+          New-NetIPAddress -InterfaceAlias 'Loopback Pseudo-Interface 1' -IPAddress 203.0.113.10 -PrefixLength 32
+      - name: Edge
+        shell: pwsh
+        run: node tools/certificate-limit/check.mjs made "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe" --headless --disable-gpu --no-first-run "--user-data-dir=$env:RUNNER_TEMP\edge" --dump-dom "{url}"
+      - name: Chrome
+        if: always()
+        shell: pwsh
+        run: node tools/certificate-limit/check.mjs made "$env:ProgramFiles\Google\Chrome\Application\chrome.exe" --headless --disable-gpu --no-first-run "--user-data-dir=$env:RUNNER_TEMP\chrome" --dump-dom "{url}"
+      - name: Windows itself
+        if: always()
+        shell: pwsh
+        run: node tools/certificate-limit/check.mjs made pwsh -NoProfile -Command "Invoke-WebRequest '{url}'"
+
+  iphone:
+    name: iPhone and Mac
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - name: Make the certificates
+        run: |
+          mkdir made
+          dotnet run tools/certificate-limit/make.cs -- made 192.168.50.1
+          echo '127.0.0.1 public-site.example' | sudo tee -a /etc/hosts
+          sudo ifconfig lo0 alias 192.168.50.1/32
+          sudo ifconfig lo0 alias 203.0.113.10/32
+      - name: Start an iPhone that trusts both authorities
+        run: |
+          phone="$(xcrun simctl list devices available --json | node -e 'const d=JSON.parse(require("fs").readFileSync(0)).devices;const all=Object.entries(d).filter(([k])=>/iOS/.test(k)).flatMap(([k,v])=>v.filter(x=>/^iPhone/.test(x.name)).map(x=>[k,x]));const [k,x]=all.at(-1);console.error(k,x.name);console.log(x.udid)')"
+          xcrun simctl boot "${phone}"
+          xcrun simctl bootstatus "${phone}" -b
+          xcrun simctl keychain booted add-root-cert made/limited.pem
+          xcrun simctl keychain booted add-root-cert made/control.pem
+      - name: Safari on the iPhone
+        run: node tools/certificate-limit/check.mjs made xcrun simctl openurl booted "{url}"
+      - name: The iPhone's last page
+        if: always()
+        run: xcrun simctl io booted screenshot made/iphone.png
+      - name: The Mac itself
+        if: always()
+        run: |
+          sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain made/limited.pem
+          sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain made/control.pem
+          node tools/certificate-limit/check.mjs made /usr/bin/swift tools/certificate-limit/open.swift "{url}"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: iphone
+          path: made/iphone.png
+
+  android:
+    name: Android
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - name: Make the certificates
+        run: |
+          mkdir made
+          dotnet run tools/certificate-limit/make.cs -- made 10.0.2.2
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Start an Android phone that trusts both authorities, and open the pages in its Chrome
+        run: bash tools/certificate-limit/android.sh made
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: android
+          path: made/android*.png
