@@ -45,7 +45,7 @@ It runs on one Debian 13 server with two gateway radios. These are known gaps:
 
 - The admin screen can be encrypted, once you [set up each phone and computer](deploy/app/README.md#the-encrypted-admin-screen)
   that manages the server. Signing in without encryption still works until you switch it off; until then, anyone on the
-  same Wi-Fi who listens in can read an admin code typed that way. The steps have not been tried on a real phone yet.
+  same Wi-Fi who listens in can read an admin code typed that way. The steps were tried on a Windows PC and an Android phone, but not yet on a real iPhone or Mac.
 - The open map, and the link of a gateway without a key, use plain HTTP. Use the server only on a network you trust,
   never on the internet.
 - A gateway can have its own key and an encrypted link, but no radio has been tried with it yet, and one without a

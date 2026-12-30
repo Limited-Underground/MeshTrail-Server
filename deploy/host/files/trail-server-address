@@ -17,9 +17,10 @@ write() {
   # Between two addresses the last one stays: the certificate for it does no harm.
   [[ -n "${now}" && -d "${PLACE}/settings" ]] || return 0
   if [[ -f "${FILE}" && ! -L "${FILE}" && "$(head -c 4096 -- "${FILE}")" == "${now}" ]]; then return 0; fi
-  # After a start the local network can give its address some seconds late. Until then the last ones stay, so that the
-  # certificate fits as soon as the address is there. Without that network the firewall lets nobody in anyway.
-  if [[ -n "${LAN}" && -s "${FILE}" && ! -L "${FILE}" && -z "$(ip -4 -oneline address show scope global up to "${LAN}")" ]]; then return 0; fi
+  # Shortly after a start the local network can give its address some seconds late. Until then the last ones stay, so
+  # that the certificate fits as soon as the address is there. Not for longer: the network may have been changed.
+  if [[ -n "${LAN}" && -s "${FILE}" && ! -L "${FILE}" && -z "$(ip -4 -oneline address show scope global up to "${LAN}")" ]] \
+    && (( $(cut -d. -f1 /proc/uptime) < 120 )); then return 0; fi
   # Made in a folder of root and moved into place, and nothing else done to it by name: the settings folder belongs to
   # the server's own account, which could put a link there.
   new="$(mktemp "${PLACE}/.addresses.XXXXXX")"
@@ -31,8 +32,8 @@ write() {
 rm -f -- "${PLACE}"/.addresses.*
 write
 [[ "${1:-}" != once ]] || exit 0
-# Also every five minutes, in case a change was missed.
+# Also every minute, in case a change was missed.
 ip -4 -oneline monitor address | while true; do
-  read -r -t 300 _ || [[ $? -gt 128 ]] || exit 1
+  read -r -t 60 _ || [[ $? -gt 128 ]] || exit 1
   write
 done
