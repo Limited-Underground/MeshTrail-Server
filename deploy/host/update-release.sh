@@ -21,13 +21,21 @@ readonly KIOSK_FILES=(/usr/local/libexec/trail-server-kiosk /usr/local/sbin/trai
 
 [[ ${EUID} -eq 0 ]] || { echo 'Run with sudo.'; exit 1; }
 [[ "${COMMIT}" =~ ^[0-9a-f]{12}$ ]] || { echo 'COMMIT must be a 12-character commit id.'; exit 1; }
+# The steps to undo that earlier runs of this update kept, oldest first.
+kept_notes() { find /var/backups/trail-server -maxdepth 2 -path "*/host-files-*/undo-${COMMIT}.txt" ! -path "${HOSTBACKUP}/*" 2>/dev/null | sort; }
 undo_notes() {
-  if [[ ! -d "${HOSTBACKUP}" && "${resumed:-}" != yes ]]; then echo 'Nothing on the server was changed.'; return 0; fi
+  local kept; kept="$(kept_notes || true)"
+  if [[ ! -d "${HOSTBACKUP}" && "${resumed:-}" != yes ]]; then
+    echo 'This run changed nothing on the server.'
+    [[ -z "${kept}" ]] || printf 'An earlier run did. Its steps to undo, oldest first:\n%s\n' "${kept}"
+    return 0
+  fi
   echo
   if [[ "${resumed:-}" == yes ]]; then
     # Kept by the run that began this update, also when the power went before it could print them.
-    local first; first="$(find /var/backups/trail-server -maxdepth 2 -path '*/host-files-*/undo-'"${COMMIT}"'.txt' | sort | tail -n 1)"
-    if [[ -n "${first}" ]]; then cat "${first}"; else echo 'To undo: use the notes that the first run printed.'; fi
+    if [[ -z "${kept}" ]]; then echo 'To undo: use the notes that the first run printed.'; return 0; fi
+    cat "$(tail -n 1 <<< "${kept}")"
+    [[ "${kept}" != *$'\n'* ]] || printf 'There were more runs. The kiosk files to go back to are in the oldest one of this update:\n%s\n' "${kept}"
     return 0
   fi
   echo "Undo the application: cd ${running} && sudo ./deploy/app/install-app.sh"
