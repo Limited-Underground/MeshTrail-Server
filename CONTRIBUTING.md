@@ -6,7 +6,7 @@ Bug reports, ideas and changes are welcome.
 
 - Search the open issues first.
 - Take out anything private: real positions, names, addresses, admin codes, radio keys, device ids.
-- Report a security problem as [SECURITY.md](SECURITY.md) says, not in an issue.
+- Report a security problem as [SECURITY.md](SECURITY.md) says, not in an issue or a pull request.
 
 For a larger change, open an issue before you write it, so that nobody works for nothing.
 
