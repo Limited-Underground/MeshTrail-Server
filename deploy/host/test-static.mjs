@@ -92,6 +92,8 @@ assert.ok(updater.includes('running_backup="${running}/deploy/app/backup-databas
 assert.ok(updater.includes("com.docker.compose.project.working_dir"), "host updater must find the running release from the API container");
 assert.ok(updater.includes("select_app_profile /etc/trail-server/host-profile.env /etc/caddy/Caddyfile"), "host updater must check the live profile before the backup");
 assert.ok(updater.includes("$'\\r'"), "host updater must refuse an archive with Windows line endings");
+assert.ok(updater.includes("--filter label=com.docker.compose.service=trail-server-api"), "after a power cut the service can have a temporary name");
+assert.ok(updater.indexOf('undo_notes > "${HOSTBACKUP}/undo-${COMMIT}.txt"') < updater.indexOf("./deploy/app/install-app.sh)"), "the steps to undo are kept before the application changes");
 const steps = ["not the usual one", 'bash "${running_backup}"', '(cd -- "${RELEASE}" && ./deploy/app/install-app.sh)', "nft --check --file /etc/nftables.conf.new", "nft --file /etc/nftables.conf\n"].map(step => updater.indexOf(step));
 assert.ok(steps.every((at, i) => at > (steps[i - 1] ?? 0)), "the firewall file is looked at first, the backup runs before the install, and the new firewall file is checked before it is used");
 assert.ok(updater.indexOf("verify-host.sh") < updater.indexOf("systemctl reboot"), "reboot only after the host verifier");

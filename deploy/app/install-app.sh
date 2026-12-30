@@ -155,6 +155,10 @@ systemctl restart docker
 # The server's own addresses, for the certificate of its encrypted pages: known before it starts.
 install -m 0755 "${REPOSITORY_ROOT}/deploy/host/files/trail-server-address" /usr/local/sbin/trail-server-address
 /usr/local/sbin/trail-server-address once || printf "WARNING: this server's address was not found\n" >&2
+# A power cut while a container is being replaced leaves the new one with a temporary name, and Docker would keep that
+# name. The containers hold no data of their own, so the half-made one goes and is made again.
+docker ps --all --filter label=com.docker.compose.project=app --format '{{.ID}} {{.Names}}' \
+  | awk '$2 ~ /^[0-9a-f]+_trail-server-/ { print $1 }' | xargs --no-run-if-empty docker rm --force
 app_compose up --detach
 
 # Keep the same-origin development console synchronized with the exact

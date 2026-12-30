@@ -71,6 +71,8 @@ test("signing in: the note without encryption, adding a device, and switching th
     await page.run("document.getElementById('add-device').close(); document.querySelector('#web-plain button').click()");
     await d.press("Cancel");
     assert.equal(await page.run("state.settings.plainSignIn"), true, "asks first");
+    // Asked again at once: the news that the first question closed is not an answer to the second.
+    assert.equal(await page.run("(async () => { const first = confirmed('One?', '', 'Yes'); document.getElementById('confirm-no').click(); const second = confirmed('Two?', '', 'Yes'); await new Promise(r => setTimeout(r, 100)); document.getElementById('confirm-yes').click(); void first; return second; })()"), true);
     await page.run("document.querySelector('#web-plain button').click()");
     await page.see("document.getElementById('confirm').open");
     await page.run("document.getElementById('confirm-yes').click()");
