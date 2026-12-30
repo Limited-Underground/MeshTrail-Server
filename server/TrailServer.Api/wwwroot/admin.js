@@ -1280,7 +1280,8 @@ function confirmed(title, body, yes) {
     let answer = false;
     byId('confirm-yes').onclick = () => { answer = true; dialog.close(); };
     byId('confirm-no').onclick = () => dialog.close();
-    dialog.onclose = () => resolve(answer);
+    // The browser tells it a moment later: by then the next question can be open, and this is not its answer.
+    dialog.onclose = () => { if (!dialog.open) resolve(answer); };
     dialog.showModal();
     byId('confirm-no').focus();
   });
