@@ -296,6 +296,9 @@ for (const unit of [".socket", ".service"]) assert.ok(!read("deploy/host/files/t
 for (const file of ["trail-server-web-tls.socket", "trail-server-web-tls.service", "trail-server-address", "trail-server-address.service"]) assert.ok(!read("deploy/host/files/" + file).includes("\r"), "the encrypted pages' files must have Unix line endings");
 assert.ok(compose.includes("TrailServer__WebPages__AuthorityFile: /var/lib/trail-server/web/web-authority.pem") && read("deploy/host/files/trail-server-daily-backup").includes("STATE='/var/lib/trail-server/settings'"), "the private key of the encrypted pages must be outside the folder that is backed up");
 assert.ok(installer.includes("systemctl enable trail-server-address.service"), "the server must be told its own address");
+const newCode = read("deploy/host/files/trail-server-new-admin-code"), codeSum = "meshtrail-admin-code-v1:";
+assert.ok(!newCode.includes("\r") && newCode.includes(codeSum) && read("server/TrailServer.Api/Security/AdminAccessToken.cs").includes(codeSum), "the script and the server must work out the same value from a short admin code");
+assert.ok(installer.includes("/usr/local/sbin/trail-server-new-admin-code"), "the installer must put the command for a new admin code in place");
 for (const file of ["", ".service", ".timer"]) assert.ok(!read("deploy/host/files/trail-server-daily-backup" + file).includes("\r"), "daily backup files must have Unix line endings");
 
 console.log(`Trail Server service scaffold checks passed (${requiredFiles.length} files).`);

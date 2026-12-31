@@ -161,7 +161,7 @@ export function driver(get) {
     openGroup: name => run(`(() => { const t = [...document.querySelectorAll('#group-tabs a')].find(t => t.title === ${js(name)}); if (!t) throw new Error('no group ' + ${js(name)}); t.click(); })()`),
     signIn: async code => {
       await see("!document.getElementById('signin').hidden", "the sign-in form");
-      await run(`document.getElementById('code').value = ${js(code)}; document.querySelector('#signin button').click()`);
+      await run(`document.getElementById('code').value = ${js(code)}; document.querySelector('#signin-go').click()`);
       await see("state !== null && !document.getElementById('tabs').hidden", "the pages");
     },
   };

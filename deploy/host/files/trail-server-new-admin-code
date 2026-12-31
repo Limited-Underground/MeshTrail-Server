@@ -1,0 +1,114 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+# Makes a new admin code and shows it on the screen connected to the server, and nowhere else: not here, not in a file
+# and not in a log. The server keeps only a value worked out from it. The old code stops working and everybody is signed out.
+#   sudo trail-server-new-admin-code
+
+readonly FILE='/etc/trail-server/secrets/admin-token' API='http://127.0.0.1:5080' MINUTES=30 LOCK='/run/trail-admin-code.lock'
+readonly LETTERS='0123456789ABCDEFGHJKMNPQRSTVWXYZ' # no I, L, O and U, which are easy to mix up
+[[ ${EUID} -eq 0 ]] || { echo 'Run as root.' >&2; exit 1; }
+umask 077
+
+if [[ $# -eq 0 ]]; then
+  [[ -s "${FILE}" ]] || { echo 'The server is not installed here.' >&2; exit 1; }
+  [[ "$(docker inspect --format '{{.State.Running}}' trail-server-api 2>/dev/null)" == 'true' ]] || { echo 'The server is not running. Nothing was changed.' >&2; exit 1; }
+  command -v openvt > /dev/null || { echo 'The program openvt is missing: apt install kbd. Nothing was changed.' >&2; exit 1; }
+  exec 9> "${LOCK}"
+  flock --nonblock 9 || { echo "It is already running: look at the server's own screen. Nothing was changed." >&2; exit 1; }
+  result="$(mktemp /run/trail-admin-code.XXXXXX)"
+  trap 'rm -f -- "${result}"' EXIT
+  echo old > "${result}"
+  echo "Go to the server's own screen now and press Enter there. Until then nothing changes."
+  openvt --switch --wait -- "$0" --on-the-screen "${result}" "$(< /sys/class/tty/tty0/active)" || true
+  case "$(< "${result}")" in
+    done) echo 'RESULT: NEW CODE IN USE. The old one does not work any more.' ;;
+    down) echo 'RESULT: NOT CHANGED, but the server did not come back. See: docker logs trail-server-api' >&2; exit 1 ;;
+    *) echo 'RESULT: NOT CHANGED. The old code still works.' >&2; exit 1 ;;
+  esac
+  exit
+fi
+
+# From here on, on a screen of its own.
+[[ $# -eq 3 && "$1" == '--on-the-screen' && -f "$2" && "$(tty)" == /dev/tty[0-9]* ]] || { echo 'Run it without anything after the name.' >&2; exit 1; }
+readonly RESULT="$2" BACK="${3#tty}"
+before='' # the old value, while the new code is not in use yet
+wipe() { printf '\033[H\033[2J\033[3J'; }
+finish() {
+  wipe
+  if [[ -n "${before}" ]]; then
+    place "${before}"
+    before=''
+    works '' || say down
+  fi
+  chvt "${BACK}" 2>/dev/null || true # also when the window this was started from is gone
+}
+say() { [[ ! -f "${RESULT}" ]] || echo "$1" > "${RESULT}"; }
+# What was typed before the question must not answer it.
+enter() { while read -rs -t 0.1 -n 1000; do :; done; read -rs -t "$1"; }
+trap finish EXIT
+trap '' INT QUIT TSTP # a key pressed by mistake must not take the code away
+trap 'exit 1' HUP TERM
+setterm --term linux --blank 0 --powersave off 2>/dev/null || true
+setfont Lat15-TerminusBold32x16 2>/dev/null || setfont -d 2>/dev/null || true # large, so that 8 and B look different
+wipe
+
+place() { # the value to keep; the old file or the new one, also after a power cut
+  local new
+  new="$(mktemp "${FILE}.XXXXXX")"
+  printf '%s\n' "$1" > "${new}"
+  chown root:1654 "${new}"
+  chmod 0440 "${new}"
+  sync "${new}"
+  mv --force --no-target-directory -- "${new}" "${FILE}"
+}
+# Through standard input, as what a program is started with can be read by others on the server.
+works() {
+  local try
+  docker restart trail-server-api > /dev/null 2>&1 || return 1
+  for try in {1..60}; do
+    curl --fail --silent --max-time 5 --output /dev/null "${API}/api/health" && break
+    [[ ${try} -lt 60 ]] || return 1
+    sleep 1
+  done
+  [[ -z "${1:-}" ]] || printf '{"code":"%s"}' "$1" | curl --fail --silent --max-time 10 --output /dev/null --header 'X-MeshTrail-Admin: 1' \
+    --header 'Content-Type: application/json' --data @- "${API}/api/admin/v1/session"
+}
+
+printf '\n  MeshTrail Server: new admin code\n\n  Have pen and paper ready, then\n  press Enter to see the new code.\n\n  The old code stops working then.\n'
+enter $((10 * 60)) || exit 1
+wipe
+printf '\n  Making a new admin code...\n'
+code=''
+for number in $(od --address-radix=n --format=u1 --read-bytes=20 /dev/urandom); do code+="${LETTERS:number % 32:1}"; done
+[[ ${#code} -eq 20 ]] || exit 1
+kept="$(printf 'meshtrail-admin-code-v1:%s' "${code}" | sha256sum)"
+before="$(< "${FILE}")"
+place "${kept%% *}"
+works "${code}" || exit 1
+before='' kept=''
+say done
+wipe
+cat <<TEXT
+
+  MeshTrail Server: new admin code
+
+      ${code:0:5}-${code:5:5}-${code:10:5}-${code:15:5}
+
+  It works now. The old one does not.
+  0 is always a zero, 1 is always a one.
+  Capitals and dashes do not matter.
+
+  1. Write it down.
+  2. Sign in with it on your devices.
+  3. Type ok here and press Enter.
+     It is not shown again.
+
+TEXT
+unset code
+# A word, so that a key pressed by mistake does not take it away.
+end=$((SECONDS + MINUTES * 60)) answer=''
+printf '\0337'
+until [[ "${answer,,}" == 'ok' ]] || (( SECONDS >= end )); do
+  printf '\0338\033[J  > ' # always in the same place
+  read -r -t $((end - SECONDS + 1)) answer || true
+done
