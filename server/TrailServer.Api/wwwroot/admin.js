@@ -46,7 +46,9 @@ const WHY = {
   busy: 'The Gateway is busy, usually because someone is joining. Try again in up to 3 minutes.',
   unavailable: 'The Gateway cannot do that right now. Nothing was changed. Try again.',
 };
-const why = code => WHY[code] ?? 'That did not work (' + code + '). Nothing else was tried.';
+// The Gateway also says "busy" for a group text when only calls for assistance are waiting on the board: nobody is joining then.
+const BUSY_TEXT = 'This text was not sent. Someone may be joining: try again in 3 minutes. If it still fails, the Gateway is probably full of "Need assistance" texts for people out of reach. It takes new texts again when they are back, or after 24 hours at most.';
+const why = (code, command) => code === 'busy' && command === 'group.send' ? BUSY_TEXT : WHY[code] ?? 'That did not work (' + code + '). Nothing else was tried.';
 function el(tag, options = {}, ...children) {
   const { data, on, ...rest } = options;
   const node = document.createElement(tag);
@@ -439,7 +441,7 @@ async function act(doing, gateway, command, fields, done = () => {}) {
   const answer = await ask(gateway, command, fields);
   running = false;
   if (mine !== signedIn) return { ok: false, code: 'signed_out' };
-  notice(answer.ok ? '' : why(answer.code), !answer.ok);
+  notice(answer.ok ? '' : why(answer.code, command), !answer.ok);
   done(answer);
   await refresh();
   return mine === signedIn ? answer : { ok: false, code: 'signed_out' };
