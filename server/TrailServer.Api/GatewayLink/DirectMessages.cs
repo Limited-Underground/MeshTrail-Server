@@ -89,6 +89,9 @@ public sealed class DirectMessages
     // The board has it. Before that it can still fail here, or wait for a Gateway that is away.
     public bool IsOut(string member, string id) { lock (_gate) return _texts.Any(t => t.Id == id && t.Member == member && (t.State is "waiting" or "delivered")); }
 
+    // It ended without arriving, as far as anybody knows.
+    public bool IsLost(string member, string id) { lock (_gate) return _texts.Any(t => t.Id == id && t.Member == member && (t.State is "failed" or "unknown")); }
+
     public static bool Open(Text text) => text.State is "queued" or "unsure" or "waiting";
 
     // Everyone a private chat is possible with, now or once their gateway or device is ready.

@@ -186,6 +186,7 @@ static class DirectChecks
             radio.List = [];
             at = at.AddSeconds(20);
             await Settle(d, () => d.Texts(ana).All(t => t is { State: "failed", Reason: "removed" }), "failed when removed");
+            Check(d.IsLost(ana, Id(100)) && !d.IsOut(ana, Id(100)) && !d.IsLost(bo, Id(100)), "known as lost, for whom it was");
             Check(d.Texts(ana).Count == DirectMessages.MaximumWaiting, "still readable");
             // A call and the answers to one pass what waits here; the rest stays in order.
             radio = new Radio { List = [Place("42")], SendCode = "full" };

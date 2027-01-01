@@ -405,6 +405,9 @@ function notice(text, bad = false) {
   byId('notice').classList.toggle('bad', bad);
 }
 
+// How something ended. When it went well, it takes away only its own notice. own: notices, when that one was shown.
+function noticeAfter(own, text) { if (text || own === notices) notice(text, Boolean(text)); }
+
 // ---- talking to the server ----
 
 async function call(path, options = {}) {
@@ -445,7 +448,7 @@ async function act(doing, gateway, command, fields, done = () => {}, need = fals
   const answer = await ask(gateway, command, fields);
   if (need) needing = false; else running = false;
   if (mine !== signedIn) return { ok: false, code: 'signed_out' };
-  if (!answer.ok || own === notices) notice(answer.ok ? '' : why(answer.code, command), !answer.ok);
+  noticeAfter(own, answer.ok ? '' : why(answer.code, command));
   done(answer);
   await refresh();
   return mine === signedIn ? answer : { ok: false, code: 'signed_out' };
@@ -607,12 +610,12 @@ function ring() {
 }
 
 async function confirmAlarm(id, count) {
-  const mine = signedIn;
+  const mine = signedIn, own = notices;
   let answer = null;
   try { answer = await call('alarms/confirm', { method: 'POST', body: { id: String(id), count: String(count) } }); }
   catch (error) { if (mine === signedIn && error.status === 401) return showSignIn(); }
   if (mine !== signedIn) return;
-  notice(answer ? answer.ok ? '' : 'They asked again just now. Look at the call once more.' : 'The server did not answer, so the call is still on. Try again.', true);
+  noticeAfter(own, answer ? answer.ok ? '' : 'They asked again just now. Look at the call once more.' : 'The server did not answer, so the call is still on. Try again.');
   if (answer) await refresh();
 }
 
@@ -1248,7 +1251,7 @@ async function announce(event) {
   if (!text || !to.length || running || bytes(text) > state.limits.textBytes) return;
   running = true;
   render();
-  const mine = signedIn;
+  const mine = signedIn, own = notices;
   for (const { g, id, name } of to) {
     const answer = await ask(g.name, 'group.send', { group: id, text });
     if (mine !== signedIn) return void (running = false);
@@ -1261,7 +1264,7 @@ async function announce(event) {
   missedIt = again;
   announceTo = again.length ? 'missed' : null;
   if (!again.length) { byId('announce-text').value = ''; byId('announce').close(); }
-  notice(missed.length ? 'The announcement: ' + missed.join('; ') + '.' + (missed.length > again.length ? ' Check their messages before you send it again.' : '') : '', true);
+  noticeAfter(own, missed.length ? 'The announcement: ' + missed.join('; ') + '.' + (missed.length > again.length ? ' Check their messages before you send it again.' : '') : '');
   await refresh();
 }
 

@@ -318,6 +318,8 @@ test("when the open call goes away, a press that was meant for it does not answe
   })()`);
   assert.deepEqual([went, sentTexts().length], [[true, 0], before]);
   await sleep(800);
+  assert.equal(await page.run("(() => { const own = notices; notice('Your answer was not sent.', true); noticeAfter(own, ''); const kept = byId('notice').textContent; noticeAfter(notices, ''); return kept + '|' + byId('notice').textContent; })()"),
+    "Your answer was not sent.|", "what went well elsewhere does not take away this warning");
   await press("On my way");
   await page.see("document.querySelector('#bars .calm b')?.textContent === 'Server is on the way to Ana'", "green");
   await clear("Ana");

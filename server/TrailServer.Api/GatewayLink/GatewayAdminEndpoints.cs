@@ -149,7 +149,7 @@ public static class GatewayAdminEndpoints
         {
             if (alarms.Find(b.Id) is not { ConfirmedAtUtc: null } alarm) return Results.Ok(new { ok = false, code = "cleared" });
             if (alarm.Count != b.Count) return Results.Ok(new { ok = false, code = "asked_again" });
-            if (alarms.JustSaid(alarm, b.Text) is { } same) return Results.Ok(new { ok = true, sent = alarms.Sent(alarm, same) });
+            if (alarms.JustSaid(alarm, b.Text) is { } same && !(same.Ref?[0] == 'd' && messages.IsLost(alarm.Member, same.Ref[2..]))) return Results.Ok(new { ok = true, sent = alarms.Sent(alarm, same) });
             string? reference = null;
             if (b.Text == Alarms.Taken) { }
             else if (b.Gateway is { Length: > 0 } gateway && !alarm.Private)

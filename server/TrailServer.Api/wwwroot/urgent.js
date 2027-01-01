@@ -176,6 +176,7 @@ async function askReady(g, group, id) {
   running = true;
   const mine = signedIn;
   notice('Asking ' + group.name + '\u2026');
+  const own = notices;
   render();
   let answer;
   try { answer = await call('ready/ask', { method: 'POST', wait: 90000, body: { id, gateway: g.name, group: group.group } }); }
@@ -183,7 +184,7 @@ async function askReady(g, group, id) {
   running = false;
   if (mine !== signedIn) return;
   if (answer.code === 'signed_out') return showSignIn();
-  notice(answer.ok ? '' : { nobody: 'Nobody else is in this group yet.', closed: 'This ready check was closed already.', starting: 'Somebody is asking this group right now.', uncertain: 'The Gateway did not confirm the question, so some may not have got it. Ask again if nobody answers.' }[answer.code] ?? why(answer.code, 'group.send'), true);
+  noticeAfter(own, answer.ok ? '' : { nobody: 'Nobody else is in this group yet.', closed: 'This ready check was closed already.', starting: 'Somebody is asking this group right now.', uncertain: 'The Gateway did not confirm the question, so some may not have got it. Ask again if nobody answers.' }[answer.code] ?? why(answer.code, 'group.send'));
   await refresh();
   focus('ready-close');
 }
