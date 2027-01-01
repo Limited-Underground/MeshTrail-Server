@@ -18,6 +18,9 @@ The same command updates an installed server. It:
 The server needs the internet for this, also to go back to an earlier version. Without it the installer stops at step 2,
 and the version that is running keeps running.
 
+Before you go back from 1.4.0 to an earlier version, wait until no private message says "Sending...". The earlier version
+sends strictly in the order written, so for a message that was just going out it could show the wrong result.
+
 It ends with `TRAIL_SERVER_APP_RESULT=PASS`. Anything else means that it stopped, and it says where.
 
 Then open `http://<server>/` for the map and `http://<server>/admin.html` for the admin screen. Read the admin code on

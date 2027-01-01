@@ -14,7 +14,7 @@
     "test:server-service": "node deploy/app/test-static.mjs",
     "test:operator-notes": "dotnet run --project server/TrailServer.Api.SimulatorTests/TrailServer.Api.SimulatorTests.csproj --configuration Release",
     "test:map-logout": "node --test tools/map-logout.test.mjs",
-    "test:admin": "dotnet build server/TrailServer.Api --configuration Release --verbosity quiet && node --test tools/admin-link.test.mjs tools/admin-page.test.mjs tools/admin-groups.test.mjs tools/admin-live-groups.test.mjs tools/direct-messages.test.mjs tools/admin-private.test.mjs tools/safety.test.mjs tools/board.test.mjs tools/home.test.mjs tools/search.test.mjs tools/maps.test.mjs tools/gateways.test.mjs tools/secure-link.test.mjs tools/web-pages.test.mjs tools/web-screens.test.mjs tools/firmware.test.mjs",
+    "test:admin": "dotnet build server/TrailServer.Api --configuration Release --verbosity quiet && node --test tools/admin-link.test.mjs tools/admin-page.test.mjs tools/admin-groups.test.mjs tools/admin-live-groups.test.mjs tools/direct-messages.test.mjs tools/admin-private.test.mjs tools/safety.test.mjs tools/urgent.test.mjs tools/board.test.mjs tools/home.test.mjs tools/search.test.mjs tools/maps.test.mjs tools/gateways.test.mjs tools/secure-link.test.mjs tools/web-pages.test.mjs tools/web-screens.test.mjs tools/firmware.test.mjs",
     "test:map-page": "node --test tools/map-selection.test.mjs",
     "test:gateway-link": "dotnet run --project server/TrailServer.GatewayLink.Tests --configuration Release",
     "test": "npm run lint && npm run test:docs && npm run test:host-profile && npm run test:server-service && npm run test:operator-notes && npm run test:map-logout && npm run test:map-page && npm run test:gateway-link && npm run test:admin"

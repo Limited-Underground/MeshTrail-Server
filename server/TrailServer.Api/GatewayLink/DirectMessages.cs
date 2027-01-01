@@ -12,7 +12,7 @@ public interface IDirectGateway
     // Connected, and its groups were read since it connected.
     bool IsRead(string gateway);
     // Code is null when the gateway answered. Chat is null while there is none.
-    Task<(string? Code, string? Direct, string? Chat, long LastSent)> StatusAsync(string gateway, string group, string member);
+    Task<(string? Code, string? Direct, string? Chat, long LastSent)> StatusAsync(string gateway, string group, string member, int order);
     Task<(string? Code, string? Number)> SendAsync(string gateway, string group, string member, string chat, string text);
     Task<(string? Code, string? State, string? Reason)> DeliveryAsync(string gateway, string group, string member, string chat, string number);
 }
@@ -30,6 +30,7 @@ public sealed class DirectMessages
     public const int MaximumPerChat = 200;
     public const int MaximumChats = 64;
     private const int MaximumSeen = 4096;
+    private const int BoardHolds = 16, BoardHoldsForOne = 4; // texts on their way, as in the contract
     private const int FileVersion = 1;
 
     // As long as the board tries. After that nothing says whether it still will.
@@ -85,6 +86,12 @@ public sealed class DirectMessages
     // The page's words for a text that is on its way: "Sending…", or "Failed sending. Will retry."
     public bool Retrying(Text text) { lock (_gate) return Open(text) && (_tried.Contains(text.Id) || _now() - text.AtUtc > RetryingAfter); }
 
+    // The board has it. Before that it can still fail here, or wait for a Gateway that is away.
+    public bool IsOut(string member, string id) { lock (_gate) return _texts.Any(t => t.Id == id && t.Member == member && (t.State is "waiting" or "delivered")); }
+
+    // It ended without arriving, as far as anybody knows.
+    public bool IsLost(string member, string id) { lock (_gate) return _texts.Any(t => t.Id == id && t.Member == member && (t.State is "failed" or "unknown")); }
+
     public static bool Open(Text text) => text.State is "queued" or "unsure" or "waiting";
 
     // Everyone a private chat is possible with, now or once their gateway or device is ready.
@@ -133,7 +140,7 @@ public sealed class DirectMessages
         lock (_gate)
         {
             if (_texts.Any(t => t.Id == id)) return null; // pressed twice at once
-            if (_texts.Count(t => t.Member == member && Open(t)) >= MaximumWaiting) return "full";
+            if (_texts.Count(t => t.Member == member && Open(t)) >= MaximumWaiting + (SendOrder.Of(body) == SendOrder.Usual ? 0 : 10)) return "full";
             Name(member, place.Name);
             var seq = _nextSeq++;
             _texts.Add(new Text(seq, id, member, false, body, _now(), "queued", Gateway: place.Gateway, Group: place.Group));
@@ -218,27 +225,39 @@ public sealed class DirectMessages
             });
     }
 
-    // In order: a later text never passes one that the same board may not have yet. Another board need not wait for it.
+    // In order, but a call for assistance and the answers to one go before what still waits here. None passes one that
+    // the same board may or may not have: its last number would no longer tell. Another board need not wait for it.
     private async Task WorkAsync(string member)
     {
-        Text[] open;
-        lock (_gate) open = _texts.Where(t => t.Member == member && Open(t)).ToArray();
         var held = new HashSet<(string?, string?)>(); // groups with a text that may or may not be on the board
-        foreach (var text in open)
+        var done = new HashSet<long>();
+        var stopped = int.MaxValue; // the order of the one that could not go: only a more urgent one is still tried
+        // Looked up each time, so that one that came meanwhile need not wait for the rest.
+        while (true)
         {
+            Text? text;
+            lock (_gate) text = _texts.Where(t => t.Member == member && Open(t) && !done.Contains(t.Seq) && (t.State != "queued" || SendOrder.Of(t.Body) < stopped))
+                .OrderBy(t => t.State switch { "unsure" => -1, "queued" => SendOrder.Of(t.Body), _ => 3 }).ThenBy(t => t.Seq).FirstOrDefault();
+            if (text is null) return;
+            done.Add(text.Seq);
             if (text.State == "queued" && _now() - text.AtUtc > GiveUpAfter) { Finish(text, "failed", "expired"); continue; }
             bool early;
             lock (_gate) early = _next.TryGetValue(text.Id, out var next) && next > _now();
             if (text.State == "waiting") { if (!early) await AskAsync(text); }
             else if (text.State == "unsure") { if (early || !await FindOutAsync(text)) held.Add((text.Gateway, text.Group)); }
-            else if (early || !await HandOverAsync(text, held)) return;
+            else if (early || !await HandOverAsync(text, held))
+            {
+                stopped = SendOrder.Of(text.Body);
+                // Handed over and no answer: nothing may pass it there.
+                lock (_gate) if (_texts.Find(t => t.Seq == text.Seq) is { State: "unsure" } now) held.Add((now.Gateway, now.Group));
+            }
         }
     }
 
     private async Task<bool> HandOverAsync(Text text, HashSet<(string?, string?)> held)
     {
         var (place, why) = Way(text.Member);
-        if (place is not null && held.Contains((place.Gateway, place.Group))) return false;
+        if (place is not null && (held.Contains((place.Gateway, place.Group)) || GivesWay(text, place))) return false;
         if (place is null)
             return why switch
             {
@@ -248,7 +267,7 @@ public sealed class DirectMessages
                 "gone" => Finish(text, "failed", "removed"),
                 _ => Later(text),
             };
-        var (code, direct, chat, lastSent) = await _gateway.StatusAsync(place.Gateway, place.Group, text.Member);
+        var (code, direct, chat, lastSent) = await _gateway.StatusAsync(place.Gateway, place.Group, text.Member, SendOrder.Of(text.Body));
         if (code is not null || direct != "ready" || chat is null) return Later(text);
         // Written down first, so a restart in the middle asks what happened instead of sending twice.
         var handed = text with { State = "unsure", Gateway = place.Gateway, Group = place.Group, Chat = chat, Before = lastSent };
@@ -265,11 +284,26 @@ public sealed class DirectMessages
         return Later(text);
     }
 
+    // The last place on a board is for somebody's more urgent text that waits for one.
+    private bool GivesWay(Text text, DirectPlace place)
+    {
+        string[] others;
+        lock (_gate)
+        {
+            bool Young(Text t) => _now() - t.AtUtc <= GiveUpAfter;
+            var there = _texts.Where(t => t.Gateway == place.Gateway && (t.State is "waiting" or "unsure") && Young(t)).ToArray();
+            if (there.Length < BoardHolds - 1) return false;
+            others = _texts.Where(t => t.State == "queued" && t.Member != text.Member && Young(t) && SendOrder.Of(t.Body) < SendOrder.Of(text.Body))
+                .Select(t => t.Member).Distinct().Where(m => there.Count(t => t.Member == m) < BoardHoldsForOne).ToArray();
+        }
+        return others.Any(m => Way(m).Place?.Gateway == place.Gateway);
+    }
+
     // Handed over without an answer: the board's last number tells whether it has the text.
     private async Task<bool> FindOutAsync(Text text)
     {
         if (_now() - text.AtUtc > NotKnownAfter) return Finish(text, "unknown", null);
-        var (code, _, chat, lastSent) = await _gateway.StatusAsync(text.Gateway!, text.Group!, text.Member);
+        var (code, _, chat, lastSent) = await _gateway.StatusAsync(text.Gateway!, text.Group!, text.Member, SendOrder.Of(text.Body));
         if (code is "not_found" or "not_admin") return Finish(text, "unknown", null);
         if (code is not null) return Later(text);
         if (chat != text.Chat) return Finish(text, "unknown", null);
@@ -323,7 +357,11 @@ public sealed class DirectMessages
     {
         _texts[at] = text;
         _dirty = true;
-        if (!Open(text)) { _next.Remove(text.Id); _tried.Remove(text.Id); }
+        if (Open(text)) return;
+        _next.Remove(text.Id);
+        _tried.Remove(text.Id);
+        // A place on the board may be free now: a call and its answers try at once.
+        foreach (var t in _texts.Where(t => t.State == "queued" && SendOrder.Of(t.Body) != SendOrder.Usual)) _next.Remove(t.Id);
     }
 
     private void Name(string member, string? name)

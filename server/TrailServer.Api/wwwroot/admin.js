@@ -6,12 +6,14 @@
 // screen. The server's own location comes with the state, so it is gone after signing out.
 const byId = id => document.getElementById(id);
 const POLL_MS = 4000, LATE_MS = 15 * 60 * 1000, QUIET_MS = 30 * 60 * 1000, DELIVERY_FOR_MS = 10 * 60 * 1000, BACKUP_LATE_MS = 48 * 60 * 60 * 1000, CLOCK_OFF_MS = 60 * 1000, RING_MS = 3000;
-const TABS = ['live', 'board', 'people', 'messages', 'gateway', 'settings'], SET_TABS = ['use', 'general', 'map', 'board', 'access', 'backups', 'firmware', 'about'];
+const TABS = ['live', 'board', 'people', 'messages', 'gateway', 'settings'], SET_TABS = ['use', 'general', 'map', 'messages', 'board', 'access', 'backups', 'firmware', 'about'];
 const RULES = { off: 'Location sharing is off', optional: 'Each person chooses', required: 'Required' };
 
 let state = null;          // the last answer
 let clockOffset = 0;       // server time minus this device's time
 let running = false;       // one command at a time from this screen
+let needing = false;       // and one "Need assistance", which waits for none of them
+let notices = 0;           // so that a command that went well takes away only its own notice
 let invite = null;         // { gateway, group, name, until, before } while the dialog is open
 let network = null;        // the devices the Gateways hear, while that page is open
 let selected = null;       // whose card is open, on the Map and Groups pages
@@ -396,11 +398,15 @@ function showOnMap(member) {
 }
 
 function notice(text, bad = false) {
+  notices++;
   byId('notice').removeAttribute('data-lost');
   byId('notice').textContent = text;
   byId('notice').hidden = !text;
   byId('notice').classList.toggle('bad', bad);
 }
+
+// How something ended. When it went well, it takes away only its own notice. own: notices, when that one was shown.
+function noticeAfter(own, text) { if (text || own === notices) notice(text, Boolean(text)); }
 
 // ---- talking to the server ----
 
@@ -432,16 +438,17 @@ async function ask(gateway, command, fields = {}) {
 
 // A command someone pressed a button for. done(answer) runs before the page can be used again, to empty
 // the box the command came from. An answer that comes after signing out is dropped.
-async function act(doing, gateway, command, fields, done = () => {}) {
-  if (running) return { ok: false, code: 'running' };
-  running = true;
+async function act(doing, gateway, command, fields, done = () => {}, need = false) {
+  if (need ? needing : running) return { ok: false, code: 'running' };
+  if (need) needing = true; else running = true;
   const mine = signedIn;
   notice(doing);
+  const own = notices;
   render();
   const answer = await ask(gateway, command, fields);
-  running = false;
+  if (need) needing = false; else running = false;
   if (mine !== signedIn) return { ok: false, code: 'signed_out' };
-  notice(answer.ok ? '' : why(answer.code, command), !answer.ok);
+  noticeAfter(own, answer.ok ? '' : why(answer.code, command));
   done(answer);
   await refresh();
   return mine === signedIn ? answer : { ok: false, code: 'signed_out' };
@@ -484,6 +491,7 @@ async function refresh() {
   } catch (error) {
     if (mine !== signedIn) return;
     showUptime(null);
+    closeDemo(); // no call can come now, and it would hide that
     if (error.status === 401) return showSignIn();
     if (error.status === 503) return showSignIn('Admin sign-in is switched off on this server.');
     if (state) {
@@ -559,34 +567,22 @@ function renderFrame() {
 const openAlarms = () => state?.alarms.filter(a => !a.confirmedAtUtc) ?? [];
 const alarmKey = a => a.id + ':' + a.count; // they ask again: a new one for the sound
 
-function alarmBar(a) {
-  const position = positionOf(a.member), where = position && whereIs(a.member);
-  const place = !position ? 'No place known.' : 'Last place ' + positionAge(position) + (where.metres === undefined ? '' : ': ' + where.text) + '.';
-  const button = (key, text, run, cls = '') => el('button', { type: 'button', className: 'btn ' + cls, data: { key: key + '-' + a.id, asked: a.count }, on: run }, text);
-  const group = groupNames.get(a.group), team = teamHelp(a.member);
-  return el('div', { className: 'bar help' }, icon('warn'),
-    el('div', {}, el('b', {}, a.name + ' needs assistance'), el('small', {}, [a.onlyPrivate ? 'In a private message' : group ? 'In ' + group : 'In a group', ' at ' + clockAndDay(a.lastAtUtc) + ', ' + ago(a.lastAtUtc),
-      a.count > 1 ? ', asked ' + a.count + ' times since ' + clockAndDay(a.atUtc) : '', '. ', place, team ? ' ' + team + '.' : ''].join(''))),
-    el('div', { className: 'row' }, position ? button('alarm-map', 'Show on map', () => showOnMap(a.member)) : null,
-      offersPrivate(a.member) ? button('alarm-chat', 'Message', () => messagePerson(a.member))
-        : reachable().some(g => g.id === a.group) ? button('alarm-chat', 'Message group', () => openFeed(a.group)) : null,
-      button('alarm-ok', "I've got this", () => void confirmAlarm(a.id, a.count), 'yes')));
-}
-
 function renderBars() {
-  const alarms = openAlarms(), late = lateTrips(), missed = missedTeams(), { lostUtc, sinceStart, part } = state.radio, lost = lostSearch(), bars = [...alarms.map(alarmBar), ...(lost ? [lostBar(lost)] : []), ...missed.map(missedBar), ...late.map(lateBar)];
+  const alarms = openAlarms(), late = lateTrips(), missed = missedTeams(), { lostUtc, sinceStart, part } = state.radio, lost = lostSearch(), bars = [...callBars(), ...(lost ? [lostBar(lost)] : []), ...missed.map(missedBar), ...late.map(lateBar)];
   const old = (title, detail) => bars.push(el('div', { className: 'bar old' }, el('div', {}, el('b', {}, title + '.'), ' ' + detail)));
-  if (bars.length) bars[0].lastChild.append(soundButton());
+  if (bars.length) (bars[0].querySelector(':scope > .row') ?? bars[0]).append(soundButton());
   if (lostUtc) old(sinceStart ? 'No radio since the server started at ' + clockAndDay(lostUtc) : 'No radio since ' + clockAndDay(lostUtc), 'Places are old, and no messages come in.');
   else if (part.length) old(part.map(p => p.name + ' has been off since ' + clockAndDay(p.sinceUtc)).join(', '), 'The places it gave are old.');
   put('bars', ...bars);
-  const names = [...new Set(alarms.map(a => a.name))], say = [names.length ? names.join(' and ') + (names.length > 1 ? ' need assistance' : ' needs assistance') : '', lost ? lostTitle() : '', ...missed.map(missedTitle), ...late.map(lateTitle)].filter(Boolean).join('. ');
+  demoGivesWay();
+  renderOffer();
+  const names = [...new Set(alarms.filter(a => !a.help).map(a => a.name))], say = [names.length ? names.join(' and ') + (names.length > 1 ? ' need assistance' : ' needs assistance') : '', lost ? lostTitle() : '', ...missed.map(missedTitle), ...late.map(lateTitle)].filter(Boolean).join('. ');
   if (byId('say').textContent !== say) byId('say').textContent = say; // read out once, not with every refresh
   document.title = say ? '\u26a0 ' + say : PAGE_TITLE;
 }
 
 // What sounds: calls for assistance, teams that missed a call, and who is late.
-const sounding = () => [...openAlarms().map(alarmKey), ...(lostSearch() ? ['lost ' + lostSearch()] : []), ...missedTeams().map(missedKey), ...lateTrips().map(tripKey)];
+const sounding = () => [...openAlarms().filter(a => !isAnswered(a)).map(alarmKey), ...(lostSearch() ? ['lost ' + lostSearch()] : []), ...missedTeams().map(missedKey), ...lateTrips().map(tripKey)];
 function soundButton() {
   const on = sounding().some(key => !muted.has(key)), blocked = audio?.state !== 'running';
   return el('button', { type: 'button', className: 'btn', data: { key: 'sound', is: on ? (blocked ? 'blocked' : 'on') : 'off' }, on: () => {
@@ -601,7 +597,7 @@ function ring() {
   if (!sounding().some(key => !muted.has(key))) return;
   if (!audio) { audio = new AudioContext(); audio.addEventListener('statechange', () => { if (state) renderBars(); }); }
   if (audio.state !== 'running') return void audio.resume().catch(() => {});
-  for (const [i, pitch] of (openAlarms().some(a => !muted.has(alarmKey(a))) ? [880, 660, 880, 660] : [660, 520]).entries()) {
+  for (const [i, pitch] of (openAlarms().some(a => !isAnswered(a) && !muted.has(alarmKey(a))) ? [880, 660, 880, 660] : [660, 520]).entries()) {
     const tone = audio.createOscillator(), loud = audio.createGain(), at = audio.currentTime + i * 0.22;
     tone.type = 'square';
     tone.frequency.value = pitch;
@@ -614,12 +610,12 @@ function ring() {
 }
 
 async function confirmAlarm(id, count) {
-  const mine = signedIn;
+  const mine = signedIn, own = notices;
   let answer = null;
   try { answer = await call('alarms/confirm', { method: 'POST', body: { id: String(id), count: String(count) } }); }
   catch (error) { if (mine === signedIn && error.status === 401) return showSignIn(); }
   if (mine !== signedIn) return;
-  notice(answer ? answer.ok ? '' : 'They asked again just now. Look at the alarm once more.' : 'The server did not answer, so the alarm is still on. Try again.', true);
+  noticeAfter(own, answer ? answer.ok ? '' : 'They asked again just now. Look at the call once more.' : 'The server did not answer, so the call is still on. Try again.');
   if (answer) await refresh();
 }
 
@@ -784,14 +780,14 @@ function renderLive() {
   put('attention', items.length === 0 ? el('p', { className: 'mut' }, 'Nothing right now.')
     : el('ul', { className: 'att' }, ...items.map((i, n) => el('li', { className: i.bad ? 'bad' : '' }, icon('warn'), el('div', {}, el('b', {}, i.title), el('small', {}, i.detail)),
       i.who || i.tab !== 'live' ? el('button', { type: 'button', className: 'btn sm', data: { key: 'alert-' + n, at: i.trip ?? i.who ?? i.at ?? i.tab }, on: () => goTo(i) }, i.who || i.trip ? 'Show' : 'Open') : null))));
-  const answered = state.alarms.filter(a => a.confirmedAtUtc).map(a => ({ at: a.confirmedAtUtc, what: a.name + ' needed assistance at ' + clockAndDay(a.atUtc) + ', answered' }));
+  const answered = state.alarms.filter(a => a.confirmedAtUtc).map(a => ({ at: a.confirmedAtUtc, what: a.name + ' needed assistance at ' + clockAndDay(a.atUtc) + ', cleared' }));
   const lines = state.events.slice(0, 8).map(e => {
     const where = groupNames.get(e.group) ?? 'a group';
     const what = e.kind === 'member.joined' ? (e.name ?? 'Someone') + ' joined ' + where
       : e.kind === 'member.left' ? (e.name ?? 'Someone') + ' left ' + where : where[0].toUpperCase() + where.slice(1) + ' ended';
     return { at: e.atUtc, what };
   }).concat(answered).sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).slice(0, 8).map(e => el('li', {}, el('span', {}, e.what), el('time', { dateTime: e.at }, clockOrDay(e.at))));
-  put('lately', lines.length ? el('ul', { className: 'rc' }, ...lines) : el('p', { className: 'mut' }, 'Joins, leaves, ended groups and answered alarms show here.'));
+  put('lately', lines.length ? el('ul', { className: 'rc' }, ...lines) : el('p', { className: 'mut' }, 'Joins, leaves, ended groups and cleared calls for assistance show here.'));
   const list = everyone().filter(p => isCalling(p.member) || (p.places.length ? p.places.some(x => ids.includes(x.group.group)) : all));
   put('live-sort', list.length > 1 ? sortButton('sort-live') : null);
   put('live-table', list.length ? peopleTable('live-', list) : el('p', { className: 'empty' }, !all && !ids.length ? 'No groups are shown. Choose one from the list above the map.'
@@ -880,10 +876,10 @@ function renderPeople() {
     : inviting.length ? menuButton({ key: 'invite', cls: 'pri', items: () => invitable().map(x => ({ text: x.name, mark: x.mark, off: !canInvite(x),
       small: (x.group.memberCount ?? 0) >= state.limits.members ? 'Full' : '', run: () => void inviteTo(x.id) })) }, icon('qr'), 'Invite') : null;
   const people = chosen ? everybody.filter(p => p.places.some(x => x.group === chosen.group)) : everybody;
-  put('group-tools', people.length > 1 ? sortButton('sort-group', Boolean(chosen)) : null, chosen?.group.state === 'active' || !chosen ? inviteButton : null,
+  put('group-tools', chosen ? readyButton(chosen) : null, people.length > 1 ? sortButton('sort-group', Boolean(chosen)) : null, chosen?.group.state === 'active' || !chosen ? inviteButton : null,
     chosen?.group.state === 'active' && chosen.group.admin && !chosen.g.unsupported.includes('group.end') ? menuButton({ key: 'group-more', label: 'More for ' + tabName(chosen.group), cls: 'mini',
       items: () => groupTabs().filter(t => t.key === shown).map(({ g, group }) => ({ text: 'End group', bad: true, off: running || !g.connected, run: () => void endGroup(g, group) })) }, icon('more')) : null);
-  put('group-notes', ...(chosen ? groupNotes(chosen) : []));
+  put('group-notes', ...(chosen ? [readyNote(chosen), ...groupNotes(chosen)].filter(Boolean) : []));
   put('groups', chosen ? (chosen.group.state === 'left' ? null : chosen.group.members?.length ? peopleTable('group-', people, chosen) : el('p', { className: 'empty' }, 'Reading the members from the Gateway\u2026'))
     : everybody.length ? peopleTable('group-', people) : el('div', { className: 'empty' }, el('p', {}, activeGroups().length ? 'Nobody has joined yet. Press Invite to add someone.' : 'No groups yet.'),
       activeGroups().length ? null : el('button', { type: 'button', className: 'btn pri', data: { key: 'create-first' }, on: openCreate }, 'Create group')));
@@ -998,7 +994,7 @@ let direct = { people: [], chats: [] };  // who can be written to, and the priva
 let talk = null;                          // the open private chat: { member, name }
 let privateChat = null;                   // the same as last read: { member, why, texts }
 const columns = new Map();                // group or member -> its column; one that is not shown keeps what was typed
-const unsent = new Map();                 // member -> { text, id, after }: a text the server did not answer about
+const unsent = new Map();                 // member and text -> { member, text, id, after }: a text the server did not answer about
 let asked = 0, applied = 0;               // the reads of the private chats, so a late answer never replaces a newer one
 const personName = member => allGroups().flatMap(({ group }) => group.members ?? []).find(m => m.member === member)?.name
   ?? direct.chats.find(c => c.member === member)?.name ?? (talk?.member === member ? talk.name : null) ?? 'This person';
@@ -1008,15 +1004,19 @@ const linesOf = id => [
   ...state.sent.filter(s => s.group === id).map(s => ({ at: s.atUtc, text: s.text, ours: true, note: deliveryText(s), bad: s.uncertain })),
 ].sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
 
+const partly = new IntersectionObserver(seen => { for (const { target, intersectionRatio: r } of seen) target.classList.toggle('part', r > 0 && r < .97); }, { threshold: [0, .5, .97, 1] });
+
 // A column stays the same element, so what is typed, the focus and the scrolling survive a refresh.
 function column(key, member = null) {
   if (columns.has(key)) return columns.get(key);
   const send = el('button', { type: 'submit', className: 'btn pri' }, icon('send'));
-  const c = { key, member, head: el('header'), list: el('ol'), foot: el('p', { className: 'why' }), quick: el('div', { className: 'chips quick' }), input: el('input', { autocomplete: 'off' }), send };
+  const c = { key, member, head: el('header'), list: el('ol'), foot: el('p', { className: 'why' }), quick: el('div', { className: 'quick' }), input: el('input', { autocomplete: 'off' }), send };
   c.form = el('form', { className: 'cmp' }, c.input, send);
   c.node = el('section', { data: { chat: key } }, c.head, c.list, c.foot, c.quick, c.form);
   c.input.addEventListener('input', () => renderCompose(c));
   c.form.addEventListener('submit', event => { event.preventDefault(); void sendText(c); });
+  new ResizeObserver(() => fitQuick(c.quick)).observe(c.quick);
+  partly.observe(c.node);
   columns.set(key, c);
   return c;
 }
@@ -1081,12 +1081,12 @@ async function readDirect() {
     const opened = chat && talk?.member === member && privateChat?.member !== member;
     if (chat && talk?.member === member) privateChat = chat;
     // The answer to a send was lost, but here it is: done, and the same words later are a new text.
-    const kept = unsent.get(member);
-    if (kept && chat?.texts.some(t => !t.theirs && t.text === kept.text && t.seq > kept.after)) { unsent.delete(member); sentFrom(member, kept.text); if (!running) notice(''); }
+    for (const [key, kept] of unsent) if (kept.member === member && chat?.texts.some(t => !t.theirs && t.text === kept.text && t.seq > kept.after)) { unsent.delete(key); sentFrom(member, kept.text); if (!running) notice(''); }
     const c = talk && columns.get(member), more = (list.chats.find(x => x.member === member)?.unread ?? 0) > before, wasAtEnd = c && atEnd(c);
     renderMessages();
     if (opened) toUnread();
     else if (more && wasAtEnd && c.list.offsetParent) toUnread(); // more than fits may have come while nobody looked
+    renderBars(); // whether an answer can go to somebody alone
     renderLive();
     renderPeople();
     const row = direct.chats.find(c => c.member === member), last = privateChat?.texts.at(-1)?.seq;
@@ -1198,6 +1198,7 @@ function renderPrivate(c) {
   renderCompose(c);
 }
 
+const isNeed = text => /^\s*need assistance\s*[.!]*\s*$/i.test(text); // as in Alarms.cs
 function renderLines(c, lines, marks, none = 'No messages yet.') {
   const stay = atEnd(c) || !c.list.childElementCount;
   let day = null;
@@ -1205,7 +1206,7 @@ function renderLines(c, lines, marks, none = 'No messages yet.') {
     if (l.line) return [el('li', { className: 'line' }, l.line)];
     const first = dayOf(l.at) !== day && (day !== null || dayOf(l.at) !== dayOf(serverNow())) ? el('li', { className: 'line' }, dayOf(l.at)) : null;
     day = dayOf(l.at);
-    return [first, el('li', { className: l.ours ? 'me' : '', data: l.seq ? { seq: String(l.seq) } : {} }, l.ours ? null : avatar(l.from, marks),
+    return [first, el('li', { className: [l.ours ? 'me' : '', isNeed(l.text) ? 'urgent' : ''].join(' ').trim(), data: l.seq ? { seq: String(l.seq) } : {} }, l.ours ? null : avatar(l.from, marks),
       el('div', {}, el('header', {}, el('b', {}, l.ours ? 'Server' : l.from), el('time', { dateTime: l.at }, clock(l.at))), el('p', {}, l.text),
         l.note ? el('small', { className: l.bad ? 'warn' : '', title: "It means their radio has the message, not that anyone read it." }, l.note, l.again ? ' ' : null, l.again ? el('button', { type: 'button', className: 'link', data: { key: 'again-' + l.seq }, on: l.again }, 'Write it again') : null) : null))];
   }).filter(Boolean) : [el('li', { className: 'line' }, none)]));
@@ -1220,9 +1221,7 @@ function renderCompose(c) {
   c.foot.textContent = stop ?? (used > limit ? used + ' of ' + limit + ' used. Too long for one radio message.' : used > limit * .75 ? used + ' of ' + limit + ' used. Accented letters and emoji take more than one.' : '');
   c.foot.className = 'why' + (stop ? ' stop' : used > limit ? ' warn' : '');
   c.form.hidden = Boolean(stop);
-  // Ready-made texts for a family or a search: a click fills the box, and it is sent from there.
-  const quick = stop || c.input.value ? [] : isFamily() ? HOME_QUICK : isRescue() ? RESCUE_QUICK : [];
-  if ([...c.quick.children].map(b => b.textContent).join('|') !== quick.join('|')) c.quick.replaceChildren(...quick.map(text => el('button', { type: 'button', className: 'chip', on: () => { c.input.value = text; renderCompose(c); c.input.focus(); } }, text)));
+  renderQuick(c, stop);
   c.send.setAttribute('aria-label', c.member ? 'Send to ' + personName(c.member) : 'Send to ' + (found?.group.name ?? 'the group'));
   c.send.disabled = running || Boolean(stop) || (c.member && !privateChat) || used > limit || !c.input.value.trim();
 }
@@ -1252,7 +1251,7 @@ async function announce(event) {
   if (!text || !to.length || running || bytes(text) > state.limits.textBytes) return;
   running = true;
   render();
-  const mine = signedIn;
+  const mine = signedIn, own = notices;
   for (const { g, id, name } of to) {
     const answer = await ask(g.name, 'group.send', { group: id, text });
     if (mine !== signedIn) return void (running = false);
@@ -1265,7 +1264,7 @@ async function announce(event) {
   missedIt = again;
   announceTo = again.length ? 'missed' : null;
   if (!again.length) { byId('announce-text').value = ''; byId('announce').close(); }
-  notice(missed.length ? 'The announcement: ' + missed.join('; ') + '.' + (missed.length > again.length ? ' Check their messages before you send it again.' : '') : '', true);
+  noticeAfter(own, missed.length ? 'The announcement: ' + missed.join('; ') + '.' + (missed.length > again.length ? ' Check their messages before you send it again.' : '') : '');
   await refresh();
 }
 
@@ -1279,11 +1278,9 @@ function confirmed(title, body, yes) {
   byId('confirm-body').textContent = body;
   byId('confirm-yes').textContent = yes;
   return new Promise(resolve => {
-    let answer = false;
-    byId('confirm-yes').onclick = () => { answer = true; dialog.close(); };
-    byId('confirm-no').onclick = () => dialog.close();
-    // The browser tells it a moment later: by then the next question can be open, and this is not its answer.
-    dialog.onclose = () => { if (!dialog.open) resolve(answer); };
+    // Answered here, not when the browser says that it closed: by then the next question can be open.
+    for (const [id, answer] of [['confirm-yes', true], ['confirm-no', false]]) byId(id).onclick = () => { resolve(answer); dialog.close(); };
+    dialog.onclose = () => { if (!dialog.open) resolve(false); }; // Escape
     dialog.showModal();
     byId('confirm-no').focus();
   });
@@ -1319,16 +1316,19 @@ async function createGroup(event) {
   render();
 }
 
-async function sendText(c) {
-  const text = c.input.value.trim();
-  if (!text || running || bytes(text) > state.limits.textBytes) return;
-  if (c.member) return sendPrivate(c.member, text);
+// The box, or a quick message: that one leaves what is in the box.
+async function sendText(c, text = c.input.value.trim()) {
+  const need = isNeed(text);
+  if (!text || (need ? needing : running) || bytes(text) > state.limits.textBytes) return;
+  const focus = holdFocus(c.quick);
+  if (c.member) { await sendPrivate(c.member, text); return focus('quick-edit'); }
   const found = chatGroups().find(({ group }) => group.group === c.key);
   if (whyNotGroup(found)) return;
   // A text the server marked unsure is in the list with a warning; leaving it in the box would invite a second send.
-  const answer = await act('', found.g.name, 'group.send', { group: c.key, text }, answer => { if (answer.ok || answer.code === 'uncertain') sentFrom(c.key, text); });
+  const answer = await act('', found.g.name, 'group.send', { group: c.key, text }, answer => { if (answer.ok || answer.code === 'uncertain') sentFrom(c.key, text); }, need);
   if (answer.ok || answer.code === 'uncertain') toEnd(c);
   renderMessages();
+  focus('quick-edit');
 }
 
 // Empties the box it was typed in, unless something else was typed there meanwhile.
@@ -1338,23 +1338,25 @@ function sentFrom(key, text) {
 }
 
 async function sendPrivate(member, text) {
-  if (running) return;
+  const need = isNeed(text);
+  if (need ? needing : running) return;
   // The same id when it is pressed again after no answer, so the server keeps it once.
-  let kept = unsent.get(member);
-  if (kept?.text !== text) unsent.set(member, kept = { text, after: privateChat?.member === member ? privateChat.texts.at(-1)?.seq ?? 0 : Infinity, id: [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('') });
-  running = true;
+  const key = member + '\n' + text;
+  let kept = unsent.get(key);
+  if (!kept) unsent.set(key, kept = { member, text, after: privateChat?.member === member ? privateChat.texts.at(-1)?.seq ?? 0 : Infinity, id: textKey() });
+  if (need) needing = true; else running = true;
   const mine = signedIn;
   notice('');
   render();
   let answer;
   try { answer = await call('direct/send', { method: 'POST', body: { member, text, id: kept.id } }); }
   catch (error) { answer = { ok: false, code: error.status === 401 ? 'signed_out' : 'no_server' }; }
-  running = false;
+  if (need) needing = false; else running = false;
   if (mine !== signedIn) return;
   if (answer.code === 'signed_out') return showSignIn();
   // No answer, but the list has shown meanwhile that the server has it.
-  if (answer.code === 'no_server' && unsent.get(member) !== kept) answer = { ok: true };
-  if (answer.ok) { unsent.delete(member); applied = asked; sentFrom(member, text); if (columns.has(member)) toEnd(columns.get(member)); }
+  if (answer.code === 'no_server' && unsent.get(key) !== kept) answer = { ok: true };
+  if (answer.ok) { unsent.delete(key); applied = asked; sentFrom(member, text); if (columns.has(member)) toEnd(columns.get(member)); }
   else notice(answer.code === 'no_server' ? 'The server did not answer. Press Send again; it will not be sent twice.'
     : answer.code === 'full' ? 'Too many messages are already waiting for ' + personName(member) + '. Wait until some have arrived.'
       : answer.code === 'not_saved' ? 'The server could not store the message, so it was not sent. Check that its disk is not full.'
@@ -1725,6 +1727,10 @@ function showSignIn(message = '', byHand = false) {
   byId('menu').replaceChildren();
   state = null;
   signedIn++;
+  closeDemo();
+  answering = quickEdit = null;
+  allCalls = false;
+  byId('offer').hidden = true;
   for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
   // Nothing about where people or the server are stays in the page.
   selected = opening = talk = privateChat = network = announceTo = null;
@@ -1747,7 +1753,7 @@ function showSignIn(message = '', byHand = false) {
   byId('settings-form').hidden = true;
   settingsNote('');
   for (const box of ['map-pick', 'map-tools', 'selected', 'attention', 'lately', 'live-sort', 'live-table', 'group-tabs', 'group-tools', 'group-notes', 'groups', 'group-person', 'group-details', 'create-room', 'create-gateway', 'announce-to',
-    'feed-pick', 'chat-people', 'gateways', 'devices', 'device-pick', 'place', 'units', 'seen', 'public-groups', 'health', 'heard', 'side-gateways', 'bell-box', 'account-box']) put(box);
+    'feed-pick', 'chat-people', 'quick-list', 'gateways', 'devices', 'device-pick', 'place', 'units', 'seen', 'public-groups', 'health', 'heard', 'side-gateways', 'bell-box', 'account-box']) put(box);
   clearGateways();
   notice('');
   put('bars');
@@ -1852,6 +1858,7 @@ function start() {
   startMaps();
   startGateways();
   startFirmware();
+  startUrgent();
   byId('new-group').addEventListener('click', openCreate);
   byId('create').addEventListener('submit', createGroup);
   byId('announce-open').addEventListener('click', () => { byId('announce').showModal(); missedIt = []; announceTo = null; renderAnnounce(); byId('announce-text').focus(); });

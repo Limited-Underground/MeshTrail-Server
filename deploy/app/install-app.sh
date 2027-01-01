@@ -173,7 +173,7 @@ install -m 0644 "${MAP_PAGE_SOURCE}/map.html" "${MAP_PAGE_SOURCE}/map.js" "${MAP
 # An older release had an open network page. What it showed is on the admin screen now.
 rm -f /var/www/trail-server/network.html /var/www/trail-server/network.js
 # The admin screen. The page is public; everything it does needs the admin sign-in.
-install -m 0644 "${MAP_PAGE_SOURCE}/setup.html" "${MAP_PAGE_SOURCE}/setup.js" "${MAP_PAGE_SOURCE}/admin.html" "${MAP_PAGE_SOURCE}/admin.js" "${MAP_PAGE_SOURCE}/board.js" "${MAP_PAGE_SOURCE}/home.js" "${MAP_PAGE_SOURCE}/search.js" "${MAP_PAGE_SOURCE}/maps.js" "${MAP_PAGE_SOURCE}/gateways.js" "${MAP_PAGE_SOURCE}/firmware.js" "${MAP_PAGE_SOURCE}/admin.css" "${MAP_PAGE_SOURCE}/signin-terrain.svg" "${MAP_PAGE_SOURCE}/version.json" /var/www/trail-server/
+install -m 0644 "${MAP_PAGE_SOURCE}/setup.html" "${MAP_PAGE_SOURCE}/setup.js" "${MAP_PAGE_SOURCE}/admin.html" "${MAP_PAGE_SOURCE}/admin.js" "${MAP_PAGE_SOURCE}/calls.js" "${MAP_PAGE_SOURCE}/urgent.js" "${MAP_PAGE_SOURCE}/demo.html" "${MAP_PAGE_SOURCE}/demo.js" "${MAP_PAGE_SOURCE}/board.js" "${MAP_PAGE_SOURCE}/home.js" "${MAP_PAGE_SOURCE}/search.js" "${MAP_PAGE_SOURCE}/maps.js" "${MAP_PAGE_SOURCE}/gateways.js" "${MAP_PAGE_SOURCE}/firmware.js" "${MAP_PAGE_SOURCE}/admin.css" "${MAP_PAGE_SOURCE}/signin-terrain.svg" "${MAP_PAGE_SOURCE}/version.json" /var/www/trail-server/
 install -d -m 0755 /var/www/trail-server/vendor
 install -m 0644 "${MAP_PAGE_SOURCE}/vendor/maplibre-gl-5.0.1.js" "${MAP_PAGE_SOURCE}/vendor/maplibre-gl-5.0.1.css" \
   "${MAP_PAGE_SOURCE}/vendor/pmtiles-4.2.1.js" "${MAP_PAGE_SOURCE}/vendor/qrcode-generator-2.0.4.js" "${MAP_PAGE_SOURCE}/vendor/esptool-js-0.8.1.js" /var/www/trail-server/vendor/

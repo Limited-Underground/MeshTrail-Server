@@ -87,7 +87,8 @@ test("a call for assistance comes before who is late", { skip }, async () => {
   await page.run("trips().find(t => t.others === 'Pilar Voss').alarmUtc = new Date().toISOString(); renderBars()");
   assert.deepEqual(await page.run("[...document.querySelectorAll('#bars .bar b')].map(b => b.textContent)"), ["Tess needs assistance", "Pilar Voss: late"]);
   await page.run("refresh()");
-  await press("I've got this");
+  await press("Clear");
+  await page.run("document.getElementById('confirm-yes').click()");
   await gone("Tess");
 });
 

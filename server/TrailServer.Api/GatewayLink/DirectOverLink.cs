@@ -13,17 +13,18 @@ public sealed class DirectOverLink(GatewayCommands commands) : IDirectGateway
     private const int MaximumReceivedBytes = 320; // the contract says 80; a little more is kept, not lost
     private readonly ConcurrentDictionary<string, SemaphoreSlim> _turns = new(StringComparer.Ordinal);
 
-    // One at a time per gateway, so they never fill the queue that group commands use too.
-    private async Task<(string? Code, JsonObject? Result)> RunAsync(string gateway, string command, Dictionary<string, string> fields)
+    // One at a time per gateway, so they never fill the queue that group commands use too. A call and its answers do
+    // not wait here: the one before them may itself be waiting behind group commands.
+    private async Task<(string? Code, JsonObject? Result)> RunAsync(string gateway, string command, Dictionary<string, string> fields, int? order = null)
     {
-        var turn = _turns.GetOrAdd(gateway, _ => new SemaphoreSlim(1, 1));
-        await turn.WaitAsync();
+        var turn = (order ?? SendOrder.Of(fields.GetValueOrDefault("text"))) == SendOrder.Usual ? _turns.GetOrAdd(gateway, _ => new SemaphoreSlim(1, 1)) : null;
+        if (turn is not null) await turn.WaitAsync();
         try
         {
             if (commands.Views().FirstOrDefault(v => v.Name == gateway) is not { Connected: true } view) return ("offline", null);
-            return view.Direct ? await commands.RunDirectAsync(gateway, command, fields) : ("unsupported", null);
+            return view.Direct ? await commands.RunDirectAsync(gateway, command, fields, order) : ("unsupported", null);
         }
-        finally { turn.Release(); }
+        finally { turn?.Release(); }
     }
 
     public IReadOnlyList<DirectPlace> Places() =>
@@ -39,9 +40,9 @@ public sealed class DirectOverLink(GatewayCommands commands) : IDirectGateway
 
     public bool IsRead(string gateway) => commands.Views().Any(v => v.Name == gateway && v.Connected && v.Fresh);
 
-    public async Task<(string? Code, string? Direct, string? Chat, long LastSent)> StatusAsync(string gateway, string group, string member)
+    public async Task<(string? Code, string? Direct, string? Chat, long LastSent)> StatusAsync(string gateway, string group, string member, int order)
     {
-        var (code, r) = await RunAsync(gateway, "direct.status", new() { ["group"] = group, ["member"] = member });
+        var (code, r) = await RunAsync(gateway, "direct.status", new() { ["group"] = group, ["member"] = member }, order);
         if (code is not null) return (code, null, null, 0);
         var chat = Text(r!, "chat");
         // The roster said ready; the event that it changed can be lost.
@@ -78,6 +79,7 @@ public sealed class DirectOverLink(GatewayCommands commands) : IDirectGateway
             if (!direct.Knows(gateway, group!, member!, id)) alarms.Raise(gateway, group!, member!, validName(name) ? name! : member![..8], id, isPrivate: true);
             if (!alarms.Save()) return false;
         }
+        if (!direct.Knows(gateway, group!, member!, id)) alarms?.Heard(group!, member!, validName(name) ? name! : member![..8], text, isPrivate: true);
         if (trips is not null && !direct.Knows(gateway, group!, member!, id) && !trips.Text(member!, validName(name) ? name! : member![..8], Trips.Private + group + " " + id, text, waitedSince)) return false;
         return direct.Receive(gateway, group!, member!, validName(name) ? name : null, id, chat!, number!, missing, text);
     }

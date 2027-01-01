@@ -17,7 +17,7 @@ static class CommandChecks
         public Func<JsonObject, JsonObject?> Answer = DefaultAnswer;
         public string Link = "";
 
-        public string Connect(string boot, string name = "Barn")
+        public string Connect(string boot, string name = "Barn", bool direct = false)
         {
             Link = hub.Open();
             var (replies, _) = hub.Handle(Link, JsonSerializer.Serialize(new { type = "hello", gateway = name, protocol = "dev-1", boot }), "srv");
@@ -33,7 +33,7 @@ static class CommandChecks
                     _ = Task.Run(() => hub.Handle(link, result.ToJsonString(), "srv"));
                 }
                 return Task.CompletedTask;
-            });
+            }, direct);
             return replies.Single();
         }
 
@@ -122,6 +122,23 @@ static class CommandChecks
         board.Connect("00000001");
         Check(before != board.Link && hub.Handle(board.Link, joined, "srv").Replies.Single().Contains("\"ack\"") && commands.Events().Count == 1, "an event resent on a new link is listed once");
         Check(hub.Handle(board.Link, joined.Replace("\"42\"", "\"x\"").Replace("e-1", "e-2"), "srv").Replies.Single().Contains("invalid_group"), "event group checked");
+
+        // A private call for assistance waits for what the board is doing now, and for nothing else.
+        (hub, commands, board) = New();
+        board.Connect("00000001", direct: true);
+        await Until(() => commands.Views().Single().Groups is not null, "ready for private texts");
+        board.Answer = c => (string)c["command"]! == "group.delivery" ? null : DefaultAnswer(c);
+        var (link, them) = (new DirectOverLink(commands), new string('b', 64));
+        var slow = new List<Task> { commands.RunAsync("Barn", "group.delivery", F("group", "42", "number", "1")) };
+        await Until(() => board.Count("group.delivery") == 1, "the board is busy");
+        foreach (var text in new[] { "one", "two", "three" }) slow.Add(commands.RunAsync("Barn", "group.send", F("group", "42", "text", text)));
+        slow.Add(link.DeliveryAsync("Barn", "42", them, "aaaaaaaa", "1"));
+        slow.Add(link.SendAsync("Barn", "42", them, "aaaaaaaa", "usual"));
+        slow.Add(link.SendAsync("Barn", "42", them, "aaaaaaaa", "On my way"));
+        slow.Add(link.SendAsync("Barn", "42", them, "aaaaaaaa", "Need assistance"));
+        await Task.WhenAll(slow);
+        var went = board.Got.SkipWhile(c => (string)c["command"]! != "group.delivery").Where(c => (string)c["command"]! is "group.send" or "direct.send" or "direct.delivery").Select(c => (string?)c["text"] ?? "asks").ToArray();
+        Check(went.SequenceEqual(["Need assistance", "On my way", "one", "two", "three", "asks", "usual"]), "the order was " + string.Join(", ", went));
 
         // No answer: the same command with the same id.
         (hub, commands, board) = New();

@@ -237,7 +237,6 @@ fieldset{border:0;margin:8px 0 0;padding:0}legend{padding:0}.choice{display:grid
 .homel{display:flex;align-items:center;gap:10px;padding:11px 16px;background:var(--panel);border-left:4px solid var(--acc);margin-bottom:1px}.homel p{flex:1;min-width:0;overflow-wrap:anywhere}.homel.ask{border-left-color:var(--warn)}.homel.ask>.ic,.homel.ask b{color:var(--warn)}.homel.fine{border-left-color:var(--ok)}.homel.fine>.ic{color:var(--ok)}
 .fridge{display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid var(--line)}.fridge label{font-weight:600;white-space:nowrap}.fridge input{flex:1;min-width:0}
 .hm .name{font-size:17.5px}.hm td{height:62px}.hm div.pn{cursor:default}.hm .in .when b{color:var(--ok)}
-.quick{padding:9px 12px}.quick:empty{display:none}
 .differs{margin-top:14px;padding:12px 14px;background:var(--bg);border-left:4px solid var(--line2)}.differs ul{list-style:disc;padding-left:18px;margin:7px 0;display:grid;gap:4px}.differs p{color:var(--mut)}
 dialog.big{width:min(720px,calc(100vw - 24px))}dialog.big iframe{display:block;width:100%;height:min(420px,50vh);border:0;margin:12px 0}
 @media (max-width:760px){
@@ -268,3 +267,28 @@ dialog.big{width:min(720px,calc(100vw - 24px))}dialog.big iframe{display:block;w
 #fw-body .fwn{padding:11px 14px;background:var(--panel);border-left:4px solid var(--warn);max-width:none}#fw-body .fwn.bad{border-color:var(--bad)}#fw-body .row{align-items:center;margin-top:16px}.fwh{margin:10px 0 0;padding-left:22px;list-style:decimal}.fwh li+li{margin-top:5px}
 .meter.busy i{width:35%;animation:fwbusy 1.6s ease-in-out infinite alternate}@keyframes fwbusy{to{transform:translateX(186%)}}@media (prefers-reduced-motion:reduce){.meter.busy i{animation:none;width:100%;opacity:.5}}
 @media (max-width:760px){.fws.two{grid-template-columns:minmax(0,1fr)}}
+/* Calls for assistance with their answers, quick messages, "Ready check" and the quick demo */
+.bar.u{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 12px}.bar.u .ans{grid-column:2/-1;display:flex;flex-wrap:wrap;gap:8px;margin-top:5px}.bar.u .ans .sep{flex:1}
+.bar .says{display:block;margin-top:2px}.bar .says small{display:inline;opacity:.9}.bar .stuck{font-weight:600}.bar.sum{animation:none}
+.bar.calm{animation:none;background:#1c4634;color:#eafaf1;border-left:6px solid var(--ok);padding-left:10px}.bar.calm>.ic{color:var(--ok)}
+.feeds li.urgent>div{background:#b02318;border-radius:var(--r);padding:8px 11px}.feeds li.urgent>div *{color:#fff}.feeds li.urgent p{font-weight:700}
+.quick{display:flex;flex-wrap:wrap;gap:7px;align-items:center;border-top:1px solid var(--line);padding:10px 12px 0;flex:none}.quick[hidden]{display:none}.quick:not([hidden])+.cmp{border-top:0}
+.quick>*{flex:none}.quick .chip{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.quick>[hidden]{display:none}.quick .chip-more{height:34px;padding:0 9px;font-weight:600}
+/* A column that is only partly on the screen: half a "Need assistance" is worse than none. It shows when the column does. */
+.feeds>.part .quick{visibility:hidden}
+.na{position:relative;overflow:hidden;height:34px;padding:0 12px;border:0;border-radius:var(--r);background:#c9281a;color:#fff;font-weight:700;white-space:nowrap}.na:hover{background:#dd3525}.na:disabled{opacity:.55}
+.na.held::after{content:"";position:absolute;inset:0;background:rgba(0,0,0,.35);transform-origin:left;animation:hold var(--hold) linear}@keyframes hold{from{transform:scaleX(0)}}
+.quick .ed{height:34px;padding:0 8px;border:0;background:none;color:var(--acc);font-weight:600;text-decoration:underline;text-underline-offset:3px}
+.qe li{display:flex;gap:8px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line)}.qe li>span:first-child,.qe li>input{flex:1;min-width:0;overflow-wrap:anywhere}.qe span.na{display:inline-flex;align-items:center;flex:none}.qe .ib{font-size:17px}.qe .ib:disabled{opacity:.3}.qe .add{display:flex;gap:8px;margin-top:14px}.qe .add input{flex:1;min-width:0}.qe .warn{color:var(--warn)}
+.rdy{margin:14px 16px 4px;border:1px solid var(--line2);border-radius:var(--r);background:var(--panel)}.rdy header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px 14px;border-bottom:1px solid var(--line)}.rdy header>div{flex:1 1 180px}
+.rdy ul{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:0 18px;padding:6px 14px 10px}.rdy li{display:flex;gap:10px;align-items:center;padding:7px 0}.rdy li>div{min-width:0}.rdy .yes{color:var(--ok);font-weight:600}.rdy .no{color:var(--warn);font-weight:600}
+.offer{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 16px;background:var(--panel);border-bottom:1px solid var(--line)}.offer[hidden]{display:none}.offer p{flex:1 1 260px}
+#demo{position:fixed;inset:0;width:100%;height:100%;border:0;z-index:20;background:var(--bg)}
+.demo{position:fixed;inset:0;background:var(--bg);display:grid;grid-template:auto auto minmax(0,1fr)/minmax(0,1fr) 400px}.demo .tape,.demo #bars{grid-column:1/-1}.demo .bar{animation:none}
+.demo .tape{display:flex;gap:12px;align-items:center;padding:10px 16px;background:#e9eff4;color:#13202b;font-weight:600}.demo .tape span{flex:1}.demo .tape .btn{background:#13202b;color:#fff;border-color:#13202b}
+.demo .quick{padding-bottom:12px}.demo h2:focus{outline:0}.demo .pointme{outline:3px solid #ffe08a;outline-offset:3px}
+.demo .coach{overflow:auto;background:var(--panel);border-left:1px solid var(--line);padding:26px 24px;display:flex;flex-direction:column;gap:14px;font-size:17px}.demo .coach h2{font-size:24px}.demo .coach ol{display:grid;gap:9px;margin-top:8px}.demo .coach li{display:flex;gap:10px;color:var(--mut)}.demo .coach li.now{color:var(--ink);font-weight:700}.demo .coach li.ok{color:var(--ok)}.demo .coach .row{margin-top:auto;gap:8px}
+@media (max-width:760px){
+  .bar.u{grid-template-columns:minmax(0,1fr)}.bar.u .ans{grid-column:1}.bar.u .ans .sep{display:none}.bar.u .row{flex-wrap:wrap}.bar.u .btn{padding:0 10px}
+  .demo{grid-template:auto auto minmax(0,1fr) auto/minmax(0,1fr)}.demo .feeds{grid-auto-columns:100%}.demo .coach{border:0;border-top:1px solid var(--line);padding:14px 16px;gap:8px}.demo .coach ol{display:none}.demo .coach h2{font-size:19px}
+}

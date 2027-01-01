@@ -39,7 +39,7 @@ The server never speaks LoRa itself. The gateway can stand wherever the radio re
 
 ## Where things are kept
 
-Positions, messages, private messages, alarms, the board of who is out, a family's household, searches and settings are files in `/var/lib/trail-server/settings`, readable
+Positions, messages, private messages, alarms with their answers, quick messages, ready checks, the board of who is out, a family's household, searches and settings are files in `/var/lib/trail-server/settings`, readable
 only by the service. Maps are in `/var/lib/trail-server/maps`. The database has a volume of its own,
 `trail-server-postgres-data`.
 

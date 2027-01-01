@@ -10,6 +10,9 @@
     <Compile Include="../TrailServer.Api/GatewayLink/GatewayCommands.cs" Link="GatewayCommands.cs" />
     <Compile Include="../TrailServer.Api/GatewayLink/DirectMessages.cs" Link="DirectMessages.cs" />
     <Compile Include="../TrailServer.Api/GatewayLink/Alarms.cs" Link="Alarms.cs" />
+    <Compile Include="../TrailServer.Api/GatewayLink/SendOrder.cs" Link="SendOrder.cs" />
+    <Compile Include="../TrailServer.Api/GatewayLink/ReadyChecks.cs" Link="ReadyChecks.cs" />
+    <Compile Include="../TrailServer.Api/GatewayLink/QuickMessages.cs" Link="QuickMessages.cs" />
     <Compile Include="../TrailServer.Api/GatewayLink/Trips.cs" Link="Trips.cs" />
     <Compile Include="../TrailServer.Api/GatewayLink/Household.cs" Link="Household.cs" />
     <Compile Include="../TrailServer.Api/GatewayLink/Searches.cs" Link="Searches.cs" />

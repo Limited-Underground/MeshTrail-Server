@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer">
+<!-- The browser itself keeps this page from sending anything: it may load its own files and connect to nothing. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>Quick demo</title>
+<link rel="stylesheet" href="/admin.css">
+</head>
+<body>
+<svg hidden>
+  <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 4 2.500 20h19zM12 10v4.500M12 17.300v.01"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.500 4.500 4.500L19 7.500"/></symbol>
+</svg>
+<div class="demo">
+  <div class="tape"><span>Quick demo. Nothing here is sent, and the people are made up.</span><button id="leave" type="button" class="btn">Leave the demo</button></div>
+  <div id="bars"></div>
+  <main class="feeds"><section class="g0">
+    <header><h2>Practice group</h2><button id="ready" type="button" class="btn">Ready check</button></header>
+    <div id="panel"></div>
+    <ol id="lines"></ol>
+    <div id="quick" class="quick"></div>
+  </section></main>
+  <aside class="coach" aria-live="polite"><small id="count"></small><h2 id="title"></h2><p id="text"></p><ol id="steps"></ol>
+    <div class="row"><button id="back" type="button" class="btn">Back</button><button id="next" type="button" class="btn pri">Next</button></div></aside>
+</div>
+<script src="/calls.js"></script>
+<script src="/demo.js"></script>
+</body>
+</html>

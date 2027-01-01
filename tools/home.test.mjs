@@ -217,14 +217,11 @@ test("a visitor: after their last day there is a reminder, and they are not remo
   await page.run("refresh()");
 });
 
-test("ready-made texts fill the box, and are not sent by the click", { skip }, async () => {
+test("the quick messages begin with those for a family, and one press sends one", { skip }, async () => {
   await page.run("showTab('messages')");
   await page.see("document.querySelector('.quick .chip')", "the chips");
-  const sent = await page.run("state.sent.length");
   await page.run("[...document.querySelectorAll('.quick .chip')].find(c => c.textContent === \"Dinner's ready\").click()");
-  assert.equal(await page.run("document.querySelector('.feeds .cmp input').value"), "Dinner's ready");
-  assert.equal(await page.run("document.querySelectorAll('.quick .chip').length"), 0, "out of the way");
-  assert.equal(await page.run("state.sent.length"), sent);
+  await until(() => gateway.ran.some(c => c.text === "Dinner's ready"), "sent with one press");
 });
 
 test("signed out, nothing about the household stays in the page", { skip }, async () => {

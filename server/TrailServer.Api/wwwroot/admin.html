@@ -56,6 +56,7 @@
 </header>
 <main>
 <p id="notice" class="notice" role="status" aria-live="polite" hidden></p>
+<div id="offer" class="offer" hidden><p><b>New here?</b> The quick demo shows in two minutes what to do when somebody needs assistance. Nothing is sent.</p><button id="offer-no" type="button" class="btn">Not now</button><button id="offer-yes" type="button" class="btn pri">Start the demo</button></div>
 <form id="signin" class="signin" hidden>
   <svg class="logo" aria-hidden="true"><use href="#i-logo"/></svg>
   <h1>Sign in to MeshTrail Server</h1>
@@ -153,6 +154,7 @@
         <button type="button" role="tab" id="set-use" aria-controls="panel-use">What it's for</button>
         <button type="button" role="tab" id="set-general" aria-controls="panel-general">General</button>
         <button type="button" role="tab" id="set-map" aria-controls="panel-map">Map</button>
+        <button type="button" role="tab" id="set-messages" aria-controls="panel-messages">Messages</button>
         <button type="button" role="tab" id="set-board" aria-controls="panel-board">Who is out</button>
         <button type="button" role="tab" id="set-access" aria-controls="panel-access">Access</button>
         <button type="button" role="tab" id="set-backups" aria-controls="panel-backups">Backups</button>
@@ -195,6 +197,10 @@
           <div class="field"><div class="fl">Show first<small id="map-first-why"></small></div><div class="fc" id="map-first"></div></div>
           <div class="field"><div class="fl">Space<small>2 GB more is always kept free for messages and backups.</small></div><div class="fc" id="map-space"></div></div>
         </div>
+      </div>
+      <div id="panel-messages" class="tabp" role="tabpanel" aria-labelledby="set-messages">
+        <div class="field"><div class="fl">Quick messages<small>The buttons above the box under Messages. One press sends one. They are the same for everyone who signs in to this server.</small></div><div class="fc"><button id="quick-open" type="button" class="btn">Edit</button></div></div>
+        <div class="field"><div class="fl">Quick demo<small>What to do when somebody needs assistance, with made-up people. Nothing is sent, and a real call closes it.</small></div><div class="fc"><button id="demo-open" type="button" class="btn">Start the demo</button></div></div>
       </div>
       <div id="panel-board" class="tabp" role="tabpanel" aria-labelledby="set-board">
         <div class="field"><div class="fl">Usual time out<small>For someone who sends "Out" from their phone, and the first choice when you sign someone out.</small></div><div class="fc" id="usual"></div></div>
@@ -495,6 +501,15 @@
   <footer><button class="btn pri" type="button" data-close autofocus>Close</button></footer>
 </dialog>
 
+<dialog id="quick-dialog" aria-labelledby="quick-title">
+  <header><h2 id="quick-title">Quick messages</h2><button type="button" class="ib" data-close aria-label="Close"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></header>
+  <div class="dlg-b qe"><p class="mut">One press sends them. They are the same for everyone who signs in to this server.</p>
+    <ul id="quick-list"></ul>
+    <form id="quick-form" class="add"><input id="quick-new" autocomplete="off" placeholder="Your quick message" aria-label="Your quick message"><button id="quick-add" type="submit" class="btn pri">Add</button></form>
+    <p id="quick-note" class="warn" role="status"></p><p id="quick-count" class="hint"></p></div>
+  <footer><button type="button" class="btn pri" data-close>Done</button></footer>
+</dialog>
+
 <dialog id="confirm" aria-labelledby="confirm-title" aria-describedby="confirm-body">
   <header><h2 id="confirm-title"></h2></header>
   <div class="dlg-b"><p id="confirm-body"></p></div>
@@ -503,6 +518,8 @@
 <script src="/vendor/qrcode-generator-2.0.4.js"></script>
 <script src="/bars.js"></script>
 <div id="paper"></div>
+<script src="/calls.js"></script>
+<script src="/urgent.js"></script>
 <script src="/board.js"></script>
 <script src="/home.js"></script>
 <script src="/search.js"></script>
