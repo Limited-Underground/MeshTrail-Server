@@ -114,6 +114,16 @@ static class UrgentChecks
             at = at.AddHours(25);
             Check(ready.Save() && ready.List().Count == 0, "forgotten after a day");
 
+            // ---- what goes first ----
+            Check(new[] { "need assistance!", "On my way", "Help is on the way.", "I got your message", "Where are you?", "I'm OK", "On my way home", "Hi" }.Select(SendOrder.Of).SequenceEqual([0, 1, 1, 1, 1, 1, 2, 2]), "a call, then the answers, then the rest");
+            var turns = new Turns();
+            var order = new List<string>();
+            Check(turns.WaitAsync(2).IsCompleted, "nobody before it");
+            var waits = new[] { ("a", 2), ("b", 1), ("c", 2), ("d", 0), ("e", 1) }.Select(w => (w.Item1, Turn: turns.WaitAsync(w.Item2))).ToList();
+            for (var i = 0; i < 5; i++) { turns.Release(); var now = waits.Single(w => w.Turn.IsCompleted); order.Add(now.Item1); waits.Remove(now); }
+            turns.Release();
+            Check(string.Join("", order) == "dbeac" && turns.WaitAsync(2).IsCompleted, "by order, then by who came first");
+
             // ---- the quick messages ----
             file = Path.Combine(folder, "quick-messages.json");
             var quick = new QuickMessages(file);

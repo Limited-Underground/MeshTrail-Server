@@ -6,7 +6,7 @@ const NEED = 'Need assistance';
 // How long that button has to be held before it sends; 0: one press. The same everywhere, so change it only here.
 let needHoldMs = 0;
 // As in Alarms.cs. The first two say that somebody comes.
-const ANSWERS = ['Help is on the way', 'On my way', 'I got your message', 'Where are you?'];
+const ANSWERS = ['On my way', 'Help is on the way', 'I got your message', 'Where are you?'];
 
 function needButton(run, off = false) {
   const button = el('button', { type: 'button', className: 'na', disabled: off, data: { key: 'need' } }, NEED);
@@ -48,7 +48,7 @@ function fitQuick(box) {
 function callBar(call, act) {
   const calm = Boolean(call.help), coming = call.answers.findLast(a => !a.from && a.current && ANSWERS.indexOf(a.text) >= 0 && ANSWERS.indexOf(a.text) < 2);
   const button = (key, text, run, cls = '', off = act.off) => el('button', { type: 'button', className: 'btn ' + cls, disabled: Boolean(off), data: { key: key + '-' + call.id, asked: call.count }, on: run }, text);
-  const title = call.help === 'coming' ? (coming?.text === ANSWERS[1] ? 'Server is on the way to ' : 'Help is on the way to ') + call.name : call.name + ' needs assistance';
+  const title = call.help === 'coming' ? (coming?.text === ANSWERS[0] ? 'Server is on the way to ' : 'Help is on the way to ') + call.name : call.name + ' needs assistance';
   const open = act.open && !call.stuck, clear = act.clear ? button('alarm-clear', 'Clear', act.clear) : null;
   return el('div', { className: 'bar help u' + (calm ? ' calm' : '') }, icon(calm ? 'check' : 'warn'),
     el('div', {}, el('b', {}, title), el('small', {}, call.where),

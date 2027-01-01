@@ -12,7 +12,7 @@ public interface IDirectGateway
     // Connected, and its groups were read since it connected.
     bool IsRead(string gateway);
     // Code is null when the gateway answered. Chat is null while there is none.
-    Task<(string? Code, string? Direct, string? Chat, long LastSent)> StatusAsync(string gateway, string group, string member);
+    Task<(string? Code, string? Direct, string? Chat, long LastSent)> StatusAsync(string gateway, string group, string member, int order);
     Task<(string? Code, string? Number)> SendAsync(string gateway, string group, string member, string chat, string text);
     Task<(string? Code, string? State, string? Reason)> DeliveryAsync(string gateway, string group, string member, string chat, string number);
 }
@@ -136,7 +136,7 @@ public sealed class DirectMessages
         lock (_gate)
         {
             if (_texts.Any(t => t.Id == id)) return null; // pressed twice at once
-            if (_texts.Count(t => t.Member == member && Open(t)) >= MaximumWaiting) return "full";
+            if (_texts.Count(t => t.Member == member && Open(t)) >= MaximumWaiting + (SendOrder.Of(body) == SendOrder.Usual ? 0 : 10)) return "full";
             Name(member, place.Name);
             var seq = _nextSeq++;
             _texts.Add(new Text(seq, id, member, false, body, _now(), "queued", Gateway: place.Gateway, Group: place.Group));
@@ -221,20 +221,27 @@ public sealed class DirectMessages
             });
     }
 
-    // In order: a later text never passes one that the same board may not have yet. Another board need not wait for it.
+    // In order, but a call for assistance and the answers to one go before what still waits here. None passes one that
+    // the same board may or may not have: its last number would no longer tell. Another board need not wait for it.
     private async Task WorkAsync(string member)
     {
-        Text[] open;
-        lock (_gate) open = _texts.Where(t => t.Member == member && Open(t)).ToArray();
         var held = new HashSet<(string?, string?)>(); // groups with a text that may or may not be on the board
-        foreach (var text in open)
+        var done = new HashSet<long>();
+        var stopped = false;
+        // Looked up each time, so that one that came meanwhile need not wait for the rest.
+        while (true)
         {
+            Text? text;
+            lock (_gate) text = _texts.Where(t => t.Member == member && Open(t) && !done.Contains(t.Seq) && !(stopped && t.State == "queued"))
+                .OrderBy(t => t.State switch { "unsure" => -1, "queued" => SendOrder.Of(t.Body), _ => 3 }).ThenBy(t => t.Seq).FirstOrDefault();
+            if (text is null) return;
+            done.Add(text.Seq);
             if (text.State == "queued" && _now() - text.AtUtc > GiveUpAfter) { Finish(text, "failed", "expired"); continue; }
             bool early;
             lock (_gate) early = _next.TryGetValue(text.Id, out var next) && next > _now();
             if (text.State == "waiting") { if (!early) await AskAsync(text); }
             else if (text.State == "unsure") { if (early || !await FindOutAsync(text)) held.Add((text.Gateway, text.Group)); }
-            else if (early || !await HandOverAsync(text, held)) return;
+            else if (early || !await HandOverAsync(text, held)) stopped = true;
         }
     }
 
@@ -251,7 +258,7 @@ public sealed class DirectMessages
                 "gone" => Finish(text, "failed", "removed"),
                 _ => Later(text),
             };
-        var (code, direct, chat, lastSent) = await _gateway.StatusAsync(place.Gateway, place.Group, text.Member);
+        var (code, direct, chat, lastSent) = await _gateway.StatusAsync(place.Gateway, place.Group, text.Member, SendOrder.Of(text.Body));
         if (code is not null || direct != "ready" || chat is null) return Later(text);
         // Written down first, so a restart in the middle asks what happened instead of sending twice.
         var handed = text with { State = "unsure", Gateway = place.Gateway, Group = place.Group, Chat = chat, Before = lastSent };
@@ -272,7 +279,7 @@ public sealed class DirectMessages
     private async Task<bool> FindOutAsync(Text text)
     {
         if (_now() - text.AtUtc > NotKnownAfter) return Finish(text, "unknown", null);
-        var (code, _, chat, lastSent) = await _gateway.StatusAsync(text.Gateway!, text.Group!, text.Member);
+        var (code, _, chat, lastSent) = await _gateway.StatusAsync(text.Gateway!, text.Group!, text.Member, SendOrder.Of(text.Body));
         if (code is "not_found" or "not_admin") return Finish(text, "unknown", null);
         if (code is not null) return Later(text);
         if (chat != text.Chat) return Finish(text, "unknown", null);

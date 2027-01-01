@@ -228,7 +228,7 @@ static class SafetyChecks
     {
         public IReadOnlyList<DirectPlace> Places() => [];
         public bool IsRead(string gateway) => false;
-        public Task<(string?, string?, string?, long)> StatusAsync(string gateway, string group, string member) => Task.FromResult<(string?, string?, string?, long)>(("offline", null, null, 0));
+        public Task<(string?, string?, string?, long)> StatusAsync(string gateway, string group, string member, int order) => Task.FromResult<(string?, string?, string?, long)>(("offline", null, null, 0));
         public Task<(string?, string?)> SendAsync(string gateway, string group, string member, string chat, string text) => Task.FromResult<(string?, string?)>(("offline", null));
         public Task<(string?, string?, string?)> DeliveryAsync(string gateway, string group, string member, string chat, string number) => Task.FromResult<(string?, string?, string?)>(("offline", null, null));
     }

@@ -32,10 +32,10 @@ function go(to) {
   for (const timer of timers) clearTimeout(timer);
   timers = [];
   step = to;
-  answers = to === 2 ? [{ from: null, text: ANSWERS[0], at: clock(), current: true }] : [];
+  answers = to === 2 ? [{ from: null, text: ANSWERS[1], at: clock(), current: true }] : [];
   cleared = to > 2;
   ready = null;
-  lines = [{ who: 'Luke', text: 'Camp is set by the two pines' }, { who: 'Megan', text: NEED }, ...(to > 1 ? [{ text: ANSWERS[0] }] : []), ...(to > 2 ? [{ who: 'Megan', text: "I'm OK" }] : [])];
+  lines = [{ who: 'Luke', text: 'Camp is set by the two pines' }, { who: 'Megan', text: NEED }, ...(to > 1 ? [{ text: ANSWERS[1] }] : []), ...(to > 2 ? [{ who: 'Megan', text: "I'm OK" }] : [])];
   draw();
   byId('title').tabIndex = -1;
   byId('title').focus();
@@ -69,7 +69,7 @@ function draw() {
   byId('panel').replaceChildren(...(ready ? [readyPanel({ title: 'Ready check: ' + ready.filter(p => p.at).length + ' of 3 ready', small: 'Asked just now.',
     people: ready.map(p => ({ name: p.name, initials: p.name[0], ready: p.at, out: p.name === 'Owen', text: p.at ? 'Ready, ' + p.at : p.name === 'Owen' ? 'Not reached yet: not connected' : 'No answer yet' })) })] : []));
   for (const node of document.querySelectorAll('.pointme')) node.classList.remove('pointme');
-  const point = step === 1 ? '[data-key^=answer0]' : step === 2 ? '[data-key^=alarm-clear]' : step === 3 ? '.na' : step === 4 && !ready ? '#ready' : null;
+  const point = step === 1 ? '[data-key^=answer1]' : step === 2 ? '[data-key^=alarm-clear]' : step === 3 ? '.na' : step === 4 && !ready ? '#ready' : null;
   if (point) document.querySelector(point)?.classList.add('pointme');
   byId('count').textContent = 'Step ' + (step + 1) + ' of ' + STEPS.length;
   byId('title').textContent = STEPS[step][0];

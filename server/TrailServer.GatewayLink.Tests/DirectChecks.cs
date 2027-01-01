@@ -15,7 +15,7 @@ static class DirectChecks
         public IReadOnlyList<DirectPlace> Places() => List.ToArray();
         public readonly HashSet<string> Unread = [];
         public bool IsRead(string gateway) => Fresh && !Unread.Contains(gateway);
-        public Task<(string?, string?, string?, long)> StatusAsync(string gateway, string group, string member) =>
+        public Task<(string?, string?, string?, long)> StatusAsync(string gateway, string group, string member, int order) =>
             Task.FromResult<(string?, string?, string?, long)>((StatusOff == gateway ? "offline" : StatusCode, Direct, Chat, Last));
         public string? StatusOff;
         public Task<(string?, string?)> SendAsync(string gateway, string group, string member, string chat, string text)
@@ -180,6 +180,17 @@ static class DirectChecks
             at = at.AddSeconds(20);
             await Settle(d, () => d.Texts(ana).All(t => t is { State: "failed", Reason: "removed" }), "failed when removed");
             Check(d.Texts(ana).Count == DirectMessages.MaximumWaiting, "still readable");
+            // A call and the answers to one pass what waits here; the rest stays in order.
+            radio = new Radio { List = [Place("42")], SendCode = "full" };
+            d = New(radio);
+            for (var i = 0; i < DirectMessages.MaximumWaiting; i++) d.Send(ana, Id(300 + i), "t" + i);
+            Check(d.Send(ana, Id(330), "I\u2019m OK") is null && d.Send(ana, Id(331), "On my way") is null && d.Send(ana, Id(332), "Need assistance") is null && d.Send(ana, Id(333), "more") == "full", "they are also taken when much waits");
+            await Task.Delay(50);
+            Check(radio.Sent.Count == 0, "the board is full");
+            radio.SendCode = null;
+            at = at.AddSeconds(20);
+            await Settle(d, () => d.Texts(ana).All(t => t.State == "waiting"), "all on the board");
+            Check(radio.Sent.Take(5).SequenceEqual(["42:Need assistance", "42:I\u2019m OK", "42:On my way", "42:t0", "42:t1"]) && radio.Sent.Count == 23, "the call, then the answers, then the others as they were written");
             // The gateway stays away for a day.
             radio = new Radio { List = [Place("42")], StatusCode = "offline" };
             d = New(radio);

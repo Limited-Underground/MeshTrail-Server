@@ -11,17 +11,17 @@ namespace TrailServer.Api.GatewayLink;
 public sealed class DirectOverLink(GatewayCommands commands) : IDirectGateway
 {
     private const int MaximumReceivedBytes = 320; // the contract says 80; a little more is kept, not lost
-    private readonly ConcurrentDictionary<string, SemaphoreSlim> _turns = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, Turns> _turns = new(StringComparer.Ordinal);
 
     // One at a time per gateway, so they never fill the queue that group commands use too.
-    private async Task<(string? Code, JsonObject? Result)> RunAsync(string gateway, string command, Dictionary<string, string> fields)
+    private async Task<(string? Code, JsonObject? Result)> RunAsync(string gateway, string command, Dictionary<string, string> fields, int? order = null)
     {
-        var turn = _turns.GetOrAdd(gateway, _ => new SemaphoreSlim(1, 1));
-        await turn.WaitAsync();
+        var turn = _turns.GetOrAdd(gateway, _ => new Turns());
+        await turn.WaitAsync(order ?? SendOrder.Of(fields.GetValueOrDefault("text")));
         try
         {
             if (commands.Views().FirstOrDefault(v => v.Name == gateway) is not { Connected: true } view) return ("offline", null);
-            return view.Direct ? await commands.RunDirectAsync(gateway, command, fields) : ("unsupported", null);
+            return view.Direct ? await commands.RunDirectAsync(gateway, command, fields, order) : ("unsupported", null);
         }
         finally { turn.Release(); }
     }
@@ -39,9 +39,9 @@ public sealed class DirectOverLink(GatewayCommands commands) : IDirectGateway
 
     public bool IsRead(string gateway) => commands.Views().Any(v => v.Name == gateway && v.Connected && v.Fresh);
 
-    public async Task<(string? Code, string? Direct, string? Chat, long LastSent)> StatusAsync(string gateway, string group, string member)
+    public async Task<(string? Code, string? Direct, string? Chat, long LastSent)> StatusAsync(string gateway, string group, string member, int order)
     {
-        var (code, r) = await RunAsync(gateway, "direct.status", new() { ["group"] = group, ["member"] = member });
+        var (code, r) = await RunAsync(gateway, "direct.status", new() { ["group"] = group, ["member"] = member }, order);
         if (code is not null) return (code, null, null, 0);
         var chat = Text(r!, "chat");
         // The roster said ready; the event that it changed can be lost.

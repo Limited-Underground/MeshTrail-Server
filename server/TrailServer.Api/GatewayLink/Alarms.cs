@@ -35,7 +35,7 @@ public sealed class Alarms(string file = "", Func<DateTimeOffset>? now = null)
     private const int MaximumAnswers = 20;
 
     // What can be answered with one press. The first two say that somebody comes.
-    public static readonly IReadOnlyList<string> ServerAnswers = ["Help is on the way", "On my way", "I got your message", "Where are you?"];
+    public static readonly IReadOnlyList<string> ServerAnswers = ["On my way", "Help is on the way", "I got your message", "Where are you?"];
     // Somebody here takes care of it, and nothing could be sent.
     public const string Taken = "taken";
     private static readonly string[] MemberAnswers = ["On my way", "Help is on the way", "I got your message"], CallerAnswers = ["I'm OK", "I'm OK now"];

@@ -221,7 +221,7 @@ test("the quick messages begin with those for a family, and one press sends one"
   await page.run("showTab('messages')");
   await page.see("document.querySelector('.quick .chip')", "the chips");
   await page.run("[...document.querySelectorAll('.quick .chip')].find(c => c.textContent === \"Dinner's ready\").click()");
-  await until(() => gateway.ran.at(-1)?.text === "Dinner's ready", "sent with one press");
+  await until(() => gateway.ran.some(c => c.text === "Dinner's ready"), "sent with one press");
 });
 
 test("signed out, nothing about the household stays in the page", { skip }, async () => {

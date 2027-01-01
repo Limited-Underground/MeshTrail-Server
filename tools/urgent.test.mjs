@@ -48,7 +48,7 @@ test("the quick demo is offered once, and nothing it does reaches the server", {
   await inside("byId('next').click()");
   await inside("document.querySelector('[data-key^=answer3]').click()");
   assert.equal(await inside("document.querySelector('#bars .bar').classList.contains('calm')"), false, "a question does not calm it");
-  await inside("document.querySelector('[data-key^=answer0]').click()");
+  await inside("document.querySelector('[data-key^=answer1]').click()");
   assert.equal(await inside("document.querySelector('#bars .calm b').textContent"), "Help is on the way to Megan");
   await inside("document.querySelector('[data-key^=alarm-clear]').click()");
   assert.equal(await inside("document.querySelectorAll('#bars .bar').length"), 0);
@@ -88,7 +88,7 @@ test("what members write is shown, but never calms or ends a call", { skip }, as
 });
 
 test("answers go out with one press: a question stops the sound, help on the way turns it green", { skip }, async () => {
-  assert.deepEqual(await page.run("[...document.querySelectorAll('#bars .ans button')].map(b => b.textContent)"), ["Help is on the way", "On my way", "I got your message", "Where are you?", "Clear"]);
+  assert.deepEqual(await page.run("[...document.querySelectorAll('#bars .ans button')].map(b => b.textContent)"), ["On my way", "Help is on the way", "I got your message", "Where are you?", "Clear"]);
   await press("Where are you?");
   await shows("bars", "Server: Where are you?");
   assert.deepEqual([await titles(), await sounds(), sentTexts()], [["Zephyrine needs assistance"], 0, ["Where are you?"]]);

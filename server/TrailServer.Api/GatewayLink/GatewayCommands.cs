@@ -69,7 +69,7 @@ public sealed class GatewayCommands
         public string? Connection => Links.LastOrDefault()?.Connection;
         public Func<string, Task>? Send => Links.LastOrDefault()?.Send;
         public TaskCompletionSource LinkChanged = NewSignal();
-        public readonly SemaphoreSlim Turn = new(1, 1); // the board runs commands one at a time
+        public readonly Turns Turn = new(); // the board runs commands one at a time
         public int Waiting;
         public Pending? Pending;
         public readonly HashSet<string> Unsupported = new(StringComparer.Ordinal);
@@ -294,24 +294,26 @@ public sealed class GatewayCommands
     }
 
     // For DirectOverLink only. The admin API's commands go through Check, which does not know these.
-    internal async Task<(string? Code, JsonObject? Result)> RunDirectAsync(string gatewayName, string command, Dictionary<string, string> fields)
+    internal async Task<(string? Code, JsonObject? Result)> RunDirectAsync(string gatewayName, string command, Dictionary<string, string> fields, int? order = null)
     {
-        var outcome = await SendAsync(gatewayName, command, fields);
+        var outcome = await SendAsync(gatewayName, command, fields, order);
         if (outcome.Code is "not_found" or "refused" or "not_admin") Refresh(gatewayName);
         return (outcome.Code, outcome.Result);
     }
 
-    private async Task<Outcome> SendAsync(string gatewayName, string command, IReadOnlyDictionary<string, string> fields)
+    private async Task<Outcome> SendAsync(string gatewayName, string command, IReadOnlyDictionary<string, string> fields, int? order = null)
     {
+        // A call and its answers go before what waits, and are not turned away because much does.
+        var turn = order ?? SendOrder.Of(fields.GetValueOrDefault("text"));
         Gateway gateway;
         lock (_gate)
         {
             if (!_gateways.TryGetValue(gatewayName, out gateway!) || gateway.Send is null) return new Outcome("offline", null);
             if (gateway.Unsupported.Contains(command)) return new Outcome("unsupported", null);
-            if (gateway.Waiting >= 8) return new Outcome("busy", null);
+            if (gateway.Waiting >= (turn == SendOrder.Usual ? 8 : 16)) return new Outcome("busy", null);
             gateway.Waiting++;
         }
-        await gateway.Turn.WaitAsync();
+        await gateway.Turn.WaitAsync(turn);
         try
         {
             var pending = new Pending("c-" + Guid.NewGuid().ToString("N"));
