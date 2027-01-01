@@ -1278,11 +1278,9 @@ function confirmed(title, body, yes) {
   byId('confirm-body').textContent = body;
   byId('confirm-yes').textContent = yes;
   return new Promise(resolve => {
-    let answer = false;
-    byId('confirm-yes').onclick = () => { answer = true; dialog.close(); };
-    byId('confirm-no').onclick = () => dialog.close();
-    // The browser tells it a moment later: by then the next question can be open, and this is not its answer.
-    dialog.onclose = () => { if (!dialog.open) resolve(answer); };
+    // Answered here, not when the browser says that it closed: by then the next question can be open.
+    for (const [id, answer] of [['confirm-yes', true], ['confirm-no', false]]) byId(id).onclick = () => { resolve(answer); dialog.close(); };
+    dialog.onclose = () => { if (!dialog.open) resolve(false); }; // Escape
     dialog.showModal();
     byId('confirm-no').focus();
   });

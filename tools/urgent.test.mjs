@@ -326,6 +326,14 @@ test("when the open call goes away, a press that was meant for it does not answe
   await page.see("document.querySelectorAll('#bars .bar.help').length === 0", "no bar");
 });
 
+test("a question that opens right after another does not lose its answer", { skip }, async () => {
+  const both = page.run("(() => { const first = confirmed('One?', '', 'Yes'); byId('confirm-yes').click(); const second = confirmed('Two?', '', 'Yes'); byId('confirm-no').click(); return Promise.race([Promise.all([first, second]), new Promise(r => setTimeout(r, 2000, 'lost'))]); })()");
+  assert.deepEqual(await both, [true, false]);
+  assert.equal(await page.run("byId('confirm').open"), false);
+  await page.run("globalThis.third = confirmed('Three?', '', 'Yes').then(x => 'closed: ' + x); byId('confirm').close()");
+  assert.equal(await page.run("third"), "closed: false", "closed with Escape");
+});
+
 test("answers are kept over a restart, and nothing of them is in the log", { skip }, async () => {
   say(crew, "Zephyrine", "Need assistance");
   await shows("bars", "Zephyrine needs assistance");
