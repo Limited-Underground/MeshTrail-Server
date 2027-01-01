@@ -53,13 +53,14 @@ public sealed class GatewayLinkHub
     private readonly DirectMessages? _direct; // null: private texts are off, and a gateway is not told otherwise
     private readonly Alarms? _alarms;
     private readonly Trips? _trips;
+    private readonly ReadyChecks? _ready;
     private readonly GatewayBook? _book; // null: every Gateway may use the link
     private readonly GatewayKeys? _keys; // of the secure link
     private readonly Func<TimeSpan> _running; // counted, so it does not change with the clock
 
-    public GatewayLinkHub(Func<DateTimeOffset>? now = null, GatewayCommands? commands = null, DirectMessages? direct = null, Alarms? alarms = null, Func<TimeSpan>? running = null, Trips? trips = null, GatewayBook? book = null, GatewayKeys? keys = null)
+    public GatewayLinkHub(Func<DateTimeOffset>? now = null, GatewayCommands? commands = null, DirectMessages? direct = null, Alarms? alarms = null, Func<TimeSpan>? running = null, Trips? trips = null, GatewayBook? book = null, GatewayKeys? keys = null, ReadyChecks? ready = null)
     {
-        (_direct, _alarms, _trips, _book, _keys) = (direct, alarms, trips, book, keys);
+        (_direct, _alarms, _trips, _book, _keys, _ready) = (direct, alarms, trips, book, keys, ready);
         _now = now ?? (() => DateTimeOffset.UtcNow);
         var (at, ticks) = (_now(), Stopwatch.GetTimestamp());
         _running = running ?? (now is null ? () => Stopwatch.GetElapsedTime(ticks) : () => _now() - at);
@@ -605,6 +606,8 @@ public sealed class GatewayLinkHub
         }
         // The same for "Out" and "Back".
         if (_trips is not null && !_trips.Text(member!, name!, group + " " + id, text, waitedSince)) return NotSaved;
+        _alarms?.Heard(group, member!, name!, text, isPrivate: false);
+        _ready?.Text(group, member!, name!, text, waitedSince);
         _textsSeen.Add(key);
         _textsSeenOrder.Enqueue(key);
         if (_textsSeenOrder.Count > MaximumTextsRemembered) _textsSeen.Remove(_textsSeenOrder.Dequeue());

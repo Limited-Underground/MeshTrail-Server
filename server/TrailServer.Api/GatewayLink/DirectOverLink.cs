@@ -78,6 +78,7 @@ public sealed class DirectOverLink(GatewayCommands commands) : IDirectGateway
             if (!direct.Knows(gateway, group!, member!, id)) alarms.Raise(gateway, group!, member!, validName(name) ? name! : member![..8], id, isPrivate: true);
             if (!alarms.Save()) return false;
         }
+        if (!direct.Knows(gateway, group!, member!, id)) alarms?.Heard(group!, member!, validName(name) ? name! : member![..8], text, isPrivate: true);
         if (trips is not null && !direct.Knows(gateway, group!, member!, id) && !trips.Text(member!, validName(name) ? name! : member![..8], Trips.Private + group + " " + id, text, waitedSince)) return false;
         return direct.Receive(gateway, group!, member!, validName(name) ? name : null, id, chat!, number!, missing, text);
     }

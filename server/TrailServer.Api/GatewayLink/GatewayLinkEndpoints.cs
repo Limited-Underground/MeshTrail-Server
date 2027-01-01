@@ -57,7 +57,9 @@ public static class GatewayLinkEndpoints
         // The other files are beside the kept messages, so the daily backup has them.
         static string Beside(IServiceProvider provider, string name) => provider.GetRequiredService<IOptions<GatewayLinkOptions>>().Value.StateFile is { Length: > 0 } state
             ? Path.Combine(Path.GetDirectoryName(Path.GetFullPath(state))!, name) : "";
-        services.AddSingleton(provider => new Alarms(Beside(provider, "alarms.json")));
+        services.AddSingleton(provider => new Alarms(Beside(provider, "alarms.json")) { IsOut = provider.GetRequiredService<DirectMessages>().IsOut });
+        services.AddSingleton(provider => new QuickMessages(Beside(provider, "quick-messages.json")));
+        services.AddSingleton(provider => new ReadyChecks(Beside(provider, "ready-checks.json")));
         services.AddSingleton(provider => new Searches(Beside(provider, "searches.json")));
         services.AddSingleton(provider => new Trips(Beside(provider, "trips.json"), searches: provider.GetRequiredService<Searches>()));
         services.AddSingleton(provider => new GatewayBook(Beside(provider, "gateways.json")));
@@ -67,7 +69,7 @@ public static class GatewayLinkEndpoints
             Beside(provider, "direct-messages.json")));
         services.AddSingleton(provider => new GatewayLinkHub(null, provider.GetRequiredService<GatewayCommands>(),
             provider.GetRequiredService<IOptions<GatewayLinkOptions>>().Value.DirectMessages ? provider.GetRequiredService<DirectMessages>() : null,
-            provider.GetRequiredService<Alarms>(), trips: provider.GetRequiredService<Trips>(), book: provider.GetRequiredService<GatewayBook>(), keys: provider.GetRequiredService<GatewayKeys>()));
+            provider.GetRequiredService<Alarms>(), trips: provider.GetRequiredService<Trips>(), book: provider.GetRequiredService<GatewayBook>(), keys: provider.GetRequiredService<GatewayKeys>(), ready: provider.GetRequiredService<ReadyChecks>()));
         services.AddSingleton<LiveStore>();
         services.AddHostedService(provider => provider.GetRequiredService<LiveStore>());
         services.AddSingleton<AdminSessions>();
@@ -191,6 +193,7 @@ public static class GatewayLinkEndpoints
             positionsHidden = hidden,
             gatewayConnected = hub.Gateways().Count > 0,
             assistance = alarms?.AnyOpen ?? false,
+            help = alarms?.OpenHelp, // "coming" or "taken": that somebody answered, never who or what they wrote
             radio = OpenRadio(hub),
             upSeconds = uptime.Seconds,
             serverTimeUtc = DateTimeOffset.UtcNow, // read after the list, so ages are never negative

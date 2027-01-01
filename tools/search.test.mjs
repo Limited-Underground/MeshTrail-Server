@@ -170,7 +170,7 @@ test("who needs assistance is on top", { skip }, async () => {
   assert.equal(await page.run("document.querySelector('#search-people tbody tr').dataset.person"), "Ana Ruiz");
   await shows("search-lines", "Ana Ruiz, Team 1, needs assistance");
   await shows("bars", "Leads Team 1. Also call Cy, 555-0101.");
-  await page.run("document.querySelector('[data-key^=alarm-ok]').click()");
+  await page.run("document.querySelector('[data-key^=alarm-clear]').click(); document.getElementById('confirm-yes').click()");
   await page.see("!openAlarms().length", "somebody has it");
 });
 

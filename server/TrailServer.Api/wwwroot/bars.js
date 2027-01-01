@@ -11,7 +11,10 @@ function barTime(utc) {
 function barTexts(data) {
   const {answeredAt, failed, last} = openBars, bars = [], radio = data?.radio;
   // While the server is silent the call for assistance stays: nobody has said that they have it.
-  if ((data ?? last)?.assistance) bars.push(['help', 'Someone needs assistance', (data ?? last).people?.some(p => p.assistance) && openBars.marks ? 'Shown in red on this page.' + (openBars.links ? ' Sign in to see every call and to answer.' : '')
+  const help = (data ?? last)?.help;
+  // Only that help comes. Who answered and what they wrote is for signed-in admins.
+  if ((data ?? last)?.assistance && help) bars.push(['help calm', 'Someone needs assistance', help === 'coming' ? 'Help is on the way.' : 'Somebody is taking care of it.']);
+  else if ((data ?? last)?.assistance) bars.push(['help', 'Someone needs assistance', (data ?? last).people?.some(p => p.assistance) && openBars.marks ? 'Shown in red on this page.' + (openBars.links ? ' Sign in to see every call and to answer.' : '')
     : openBars.links ? 'Sign in to see who and where.' : '']);
   if (!data) { if (failed > 1 && answeredAt) bars.push(['old', 'This page lost the server at ' + barTime(answeredAt), 'Places are old.']); }
   else if (radio?.lostUtc) bars.push(['old', radio.sinceStart ? 'No radio since the server started at ' + barTime(radio.lostUtc) : 'No radio since ' + barTime(radio.lostUtc), 'Places are old, and no messages come in.']);

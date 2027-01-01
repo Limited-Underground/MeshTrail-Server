@@ -405,7 +405,7 @@ Check(hub.Handle(c, """{"type":"ping"}""", "srv").Replies.Count == 0, "closed co
 // dev-1 (commands): only a hello with the protocol and a boot id gets a dev-1 welcome.
 checks += await CommandChecks.RunAsync();
 checks += await DirectChecks.RunAsync();
-checks += SafetyChecks.Run();
+checks += SafetyChecks.Run() + UrgentChecks.Run();
 checks += TripChecks.Run();
 checks += HomeChecks.Run();
 checks += SearchChecks.Run();

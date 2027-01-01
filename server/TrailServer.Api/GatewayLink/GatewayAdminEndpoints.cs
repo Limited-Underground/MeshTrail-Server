@@ -127,12 +127,69 @@ public static class GatewayAdminEndpoints
             return Results.Ok(new { ok = code is null, code });
         });
 
-        // Someone has the alarm. count: how often they had asked, as shown where it was pressed.
+        // Takes an alarm off every screen here. count: how often they had asked, as shown where it was pressed.
         admin.MapPost("/alarms/confirm", async (HttpContext context, Alarms alarms) =>
         {
             if (await ReadFieldsAsync(context) is not { Count: 2 } fields || !long.TryParse(fields.GetValueOrDefault("id"), out var id)
                 || !int.TryParse(fields.GetValueOrDefault("count"), out var count)) return Problem(StatusCodes.Status400BadRequest, "invalid_request");
             return Results.Ok(new { ok = alarms.Confirm(id, count) });
+        });
+
+        // One press on a ready-made answer: it goes to the group where they asked, or to them alone when no gateway is named,
+        // and only then counts. "taken": nothing is sent, somebody here takes care of it.
+        admin.MapPost("/alarms/answer", async (HttpContext context, Alarms alarms, GatewayCommands commands, DirectMessages messages) =>
+        {
+            if (await ReadAsync<AnswerBody>(context) is not { } b || b.Key is not { Length: 32 } || !b.Key.All(char.IsAsciiHexDigitLower)
+                || b.Text != Alarms.Taken && !Alarms.ServerAnswers.Contains(b.Text)) return Problem(StatusCodes.Status400BadRequest, "invalid_request");
+            if (alarms.Find(b.Id) is not { ConfirmedAtUtc: null } alarm) return Results.Ok(new { ok = false, code = "cleared" });
+            if (alarm.Count != b.Count) return Results.Ok(new { ok = false, code = "asked_again" });
+            if (alarms.JustSaid(alarm, b.Text)) return Results.Ok(new { ok = true, sent = true });
+            string? reference = null;
+            if (b.Text == Alarms.Taken) { }
+            else if (b.Gateway is { Length: > 0 } gateway && !alarm.Private)
+            {
+                var sent = await commands.RunAsync(gateway, "group.send", new Dictionary<string, string> { ["group"] = alarm.Group, ["text"] = b.Text });
+                if (!sent.Ok) return Results.Ok(new { ok = false, code = sent.Code });
+                reference = GroupReference(alarm.Group, sent.Result!["number"]?.ToString(), gateway);
+            }
+            else
+            {
+                if (messages.Send(alarm.Member, b.Key, b.Text) is { } problem) return Results.Ok(new { ok = false, code = "private", why = problem });
+                reference = "d " + b.Key;
+                // Usually it is on its way within a second. Otherwise it goes out later, and only then counts.
+                for (var i = 0; i < 20 && !messages.IsOut(alarm.Member, b.Key); i++) await Task.Delay(150);
+            }
+            var late = alarms.AnswerFromHere(b.Id, b.Count, b.Text, reference);
+            return Results.Ok(new { ok = late is null, code = late is null || b.Text == Alarms.Taken ? late : "sent_" + late, sent = reference?[0] != 'd' || messages.IsOut(alarm.Member, b.Key) });
+        });
+
+        // The quick messages, the whole list at once.
+        admin.MapPost("/quick", async (HttpContext context, QuickMessages quick) =>
+        {
+            var code = await ReadAsync<QuickBody>(context) is { } b ? quick.Save(b.Version, b.Texts) : "invalid_request";
+            return code == "invalid_request" ? Problem(StatusCodes.Status400BadRequest, code) : Results.Ok(new { ok = code is null, code });
+        });
+
+        // "Ready check" for a group. id 0: a new one; otherwise the same one asked again.
+        admin.MapPost("/ready/ask", async (HttpContext context, ReadyChecks ready, GatewayCommands commands) =>
+        {
+            if (await ReadAsync<ReadyBody>(context) is not { Group: { } group, Gateway: { } name } b || !GatewayCommands.ValidGroup(group)) return Problem(StatusCodes.Status400BadRequest, "invalid_request");
+            if (b.Id != 0 && ready.List().All(c => c.Id != b.Id || c.Group != group)) return Results.Ok(new { ok = false, code = "closed" });
+            var found = commands.Views().FirstOrDefault(v => v.Name == name)?.Groups?.FirstOrDefault(g => g.Id == group);
+            // Not the Gateway itself: it is the one that asks.
+            var people = (found?.Members ?? []).Where(m => m.Connected is not null && !(found!.Admin && m.Role == "admin")).Select(m => (m.Key, m.Name)).ToArray();
+            if (people.Length == 0) return Results.Ok(new { ok = false, code = "nobody" });
+            var (id, before) = b.Id == 0 ? ready.Begin(group, people) : (b.Id, null);
+            var sent = await commands.RunAsync(name, "group.send", new Dictionary<string, string> { ["group"] = group, ["text"] = ReadyChecks.Question });
+            if (!sent.Ok && sent.Code != "uncertain") { if (b.Id == 0) ready.Undo(id, before); }
+            else if (b.Id != 0) ready.Again(id, people);
+            return Results.Ok(new { ok = sent.Ok, code = sent.Code });
+        });
+        admin.MapPost("/ready/close", async (HttpContext context, ReadyChecks ready) =>
+        {
+            if (await ReadAsync<TripBody>(context) is not { } b) return Problem(StatusCodes.Status400BadRequest, "invalid_request");
+            ready.Close(b.Id);
+            return Results.Ok(new { ok = true });
         });
 
         // The board of who is out. GET: everything kept, for the record; the state below has what is on the board now.
@@ -197,7 +254,7 @@ public static class GatewayAdminEndpoints
         Rescue<TripBody>("/delete", (s, b) => s.Delete(b.Id));
 
         var gateway = admin.MapGroup("/gateway");
-        gateway.MapGet("/state", (GatewayLinkHub hub, GatewayCommands commands, ServerSettings settings, ServerUptime uptime, ServerVersion version, LiveStore store, Alarms alarms, Trips trips, Household household, Searches searches, ClockCheck clock, GatewayBook book, GatewayKeys keys, SecureLink secure, WebCertificate web, HttpContext context) =>
+        gateway.MapGet("/state", (GatewayLinkHub hub, GatewayCommands commands, ServerSettings settings, ServerUptime uptime, ServerVersion version, LiveStore store, Alarms alarms, QuickMessages quick, ReadyChecks ready, DirectMessages messages, Trips trips, Household household, Searches searches, ClockCheck clock, GatewayBook book, GatewayKeys keys, SecureLink secure, WebCertificate web, HttpContext context) =>
         {
             store.TickBoard();
             var family = household.Current;
@@ -217,7 +274,11 @@ public static class GatewayAdminEndpoints
                 {
                     id = a.Id, activity = a.Activity, member = a.Member, name = a.Name, group = a.Group, onlyPrivate = a.Private,
                     atUtc = a.AtUtc, lastAtUtc = a.LastAtUtc, count = a.Count, confirmedAtUtc = a.ConfirmedAtUtc,
+                    help = alarms.Help(a),
+                    answers = (a.Answers ?? []).Select(x => new { from = x.Member is null ? null : x.Name, caller = x.Member == a.Member, text = x.Text, atUtc = x.AtUtc, current = x.Count == a.Count, sent = alarms.Sent(a, x), arrived = Arrived(x.Ref, a.Member, sent, messages) }),
                 }),
+                quick = new { version = quick.Current.Version, texts = quick.Current.Texts, builtIn = QuickMessages.BuiltIn, maximumOwn = QuickMessages.MaximumOwn },
+                ready = ready.List().Select(c => new { id = c.Id, group = c.Group, askedUtc = c.AskedUtc, againUtc = c.AgainUtc, people = c.People.Select(p => new { member = p.Member, name = p.Name, readyUtc = p.ReadyUtc, maybeUtc = p.MaybeUtc }) }),
                 board = new
                 {
                     usualMinutes = trips.Current.UsualMinutes, steps = trips.Current.Steps, graceMinutes = Trips.Grace.TotalMinutes, keptDays = trips.Keep.TotalDays,
@@ -369,6 +430,21 @@ public static class GatewayAdminEndpoints
             return Results.Text(result.ToJsonString(), "application/json");
         });
     }
+
+    private static string GroupReference(string group, string? number, string gateway) => "g " + group + " " + number + " " + gateway;
+
+    // How far an answer got: { delivered, total } in a group, { state } to one person, or null when that is not known.
+    private static object? Arrived(string? reference, string member, IReadOnlyList<GatewayCommands.SentText> sent, DirectMessages messages)
+    {
+        if (reference is null) return null;
+        if (reference.StartsWith("d ", StringComparison.Ordinal))
+            return messages.Texts(member).FirstOrDefault(t => t.Id == reference[2..]) is { } text ? new { state = text.State is "queued" or "unsure" ? "queued" : DirectMessages.Open(text) ? "sending" : text.State } : null;
+        return sent.FirstOrDefault(s => s.Number is { Length: > 0 } && reference == GroupReference(s.Group, s.Number, s.Gateway)) is { Delivered: { } delivered, Total: { } total } ? new { delivered, total } : null;
+    }
+
+    private sealed record AnswerBody([property: JsonRequired] long Id, [property: JsonRequired] int Count, [property: JsonRequired] string Text, [property: JsonRequired] string Key, [property: JsonRequired] string Gateway);
+    private sealed record QuickBody([property: JsonRequired] long Version, [property: JsonRequired] string[] Texts);
+    private sealed record ReadyBody([property: JsonRequired] long Id, [property: JsonRequired] string Gateway, [property: JsonRequired] string Group);
 
     [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
     private sealed record OutBody([property: JsonRequired] string Key, [property: JsonRequired] Trips.Who[] Members, [property: JsonRequired] string Others,

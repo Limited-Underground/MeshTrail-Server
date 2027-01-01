@@ -205,7 +205,8 @@ test("it is still there after a restart, until someone has it", { skip }, async 
   open = await openPage(server.url + "/map.html", { width: 1000, height: 700 });
   await signIn(server.code);
   await shows("bars", "Zephyrine needs assistance");
-  await press("I've got this");
+  await press("Clear");
+  await page.run("document.getElementById('confirm-yes').click()");
   await page.see("document.getElementById('bars').textContent === ''", "no bar");
   await shows("lately", "Zephyrine needed assistance at");
   assert.equal(await page.run("document.title"), "MeshTrail Server admin");
@@ -225,7 +226,8 @@ test("asked in a private text: an alarm for admins, and not a word on the open p
   for (const secret of ["Quillon", memberKey("Quillon"), CALL]) assert.equal(server.output().includes(secret), false, "the log has " + secret);
   await press("Message");
   await page.see("talk?.name === 'Quillon'", "their chat");
-  await press("I've got this");
+  await press("Clear");
+  await page.run("document.getElementById('confirm-yes').click()");
   await page.see("document.getElementById('bars').textContent === ''", "no bar");
   await page.run("closeChat(); showTab('live')");
 });

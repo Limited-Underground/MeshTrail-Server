@@ -15,7 +15,9 @@ Phones and radios never depend on it: with the server switched off, everything i
   without signing in. The Gateway's firmware must say which group a position is for.
 - **Admin screen:** groups and invites, messages to a group or to one person, who was heard when and how well,
   what needs attention, settings and backups.
-- **Need assistance:** a call for assistance stays on every screen until an admin says they have it.
+- **Need assistance:** a call for assistance stays on every screen until an admin clears it. Ready-made answers go out with one press.
+- **Quick messages and "Ready check":** one press sends a message, and before a group heads out you see who is ready.
+- **Quick demo:** shows with made-up people what to do when somebody calls. It sends nothing.
 - **Who is out:** sign people out with a place and a time to be back, with or without a radio. When the time passes, the
   server says so and shows what to do next.
 - **Family:** a big "3 home, 2 out" for a screen in the kitchen. People with a radio come home on it by themselves. It shows

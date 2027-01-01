@@ -7,7 +7,7 @@ namespace TrailServer.Api.GatewayLink;
 // Keeps people's last positions, the group messages, the texts sent from the admin screen and the
 // group events in one file, so a restart or an update does not lose them. The file says where
 // people are and what they wrote: only the API account reads it, and nothing from it is logged.
-public sealed class LiveStore(GatewayLinkHub hub, GatewayCommands commands, DirectMessages direct, Alarms alarms, Trips trips, Household household, Searches searches, GatewayBook book, GatewayKeys keys, ServerSettings settings, ClockCheck clock, IOptions<GatewayLinkOptions> options, ILogger<LiveStore> log) : BackgroundService
+public sealed class LiveStore(GatewayLinkHub hub, GatewayCommands commands, DirectMessages direct, Alarms alarms, Trips trips, Household household, Searches searches, QuickMessages quick, ReadyChecks ready, GatewayBook book, GatewayKeys keys, ServerSettings settings, ClockCheck clock, IOptions<GatewayLinkOptions> options, ILogger<LiveStore> log) : BackgroundService
 {
     private const int FileVersion = 1;
     private static readonly TimeSpan Every = TimeSpan.FromSeconds(2);
@@ -19,7 +19,7 @@ public sealed class LiveStore(GatewayLinkHub hub, GatewayCommands commands, Dire
     private volatile bool _failed;
 
     // False while what arrives cannot be written; the admin screen says so.
-    public bool Saving => !_failed && direct.Saving && alarms.Saved && trips.Saved && household.Saved && searches.Saved && book.Saved && keys.Saved;
+    public bool Saving => !_failed && direct.Saving && alarms.Saved && trips.Saved && household.Saved && searches.Saved && ready.Saved && book.Saved && keys.Saved;
 
     public void Load()
     {
@@ -28,6 +28,8 @@ public sealed class LiveStore(GatewayLinkHub hub, GatewayCommands commands, Dire
         if (!trips.Load()) log.LogWarning("The saved board of who is out could not be read; starting without it.");
         if (!household.Load()) log.LogWarning("The saved household could not be read; starting without it.");
         if (!searches.Load()) log.LogWarning("The saved searches could not be read; starting without them.");
+        if (!quick.Load()) log.LogWarning("The saved quick messages could not be read; starting with the usual ones.");
+        if (!ready.Load()) log.LogWarning("The saved ready checks could not be read; starting without them.");
         if (!book.Load()) log.LogWarning("The saved list of Gateways could not be read; starting without it.");
         trips.Family = household.IsFamily; // before the first text
         LoadLive();
@@ -121,6 +123,7 @@ public sealed class LiveStore(GatewayLinkHub hub, GatewayCommands commands, Dire
                 hub.ForgetOldPositions();
                 direct.Work();
                 alarms.Save();
+                ready.Save();
                 TickBoard();
                 foreach (var g in hub.Gateways()) book.Seen(g.Name, g.LastMessageUtc);
                 book.Save();
@@ -130,6 +133,7 @@ public sealed class LiveStore(GatewayLinkHub hub, GatewayCommands commands, Dire
         }
         catch (OperationCanceledException) { }
         alarms.Save();
+        ready.Save();
         trips.Save();
         household.Save();
         searches.Save();
