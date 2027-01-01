@@ -211,7 +211,7 @@ function readyNote({ g, group }) {
 
 function seenDemo() { try { localStorage.setItem(DEMO_SEEN, '1'); } catch { /* it is offered again */ } byId('offer').hidden = true; }
 function renderOffer() {
-  let seen = false;
+  let seen;
   try { seen = localStorage.getItem(DEMO_SEEN) === '1'; } catch { seen = true; }
   byId('offer').hidden = seen || demoOpen || sounding().length > 0;
 }
