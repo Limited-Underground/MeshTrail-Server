@@ -28,10 +28,10 @@ function needButton(run, off = false) {
 
 // "Need assistance" and "Edit" are always whole. What does not fit in three lines goes under "More", so nothing is cut
 // off and nothing scrolls. more(texts): the button that opens the rest.
-function quickRow(box, texts, { off = false, need, send, more, edit }) {
+function quickRow(box, texts, { off = false, needOff = off, need, send, more, edit }) {
   const chips = texts.map(text => el('button', { type: 'button', className: 'chip', disabled: off, data: { key: 'quick ' + text }, on: () => send(text) }, text));
   const rest = more(() => chips.filter(c => c.hidden).map(c => c.textContent));
-  box.replaceChildren(needButton(need, off), ...chips, rest, el('button', { type: 'button', className: 'ed', data: { key: 'quick-edit' }, on: edit }, 'Edit'));
+  box.replaceChildren(needButton(need, needOff), ...chips, rest, el('button', { type: 'button', className: 'ed', data: { key: 'quick-edit' }, on: edit }, 'Edit'));
   fitQuick(box);
 }
 function fitQuick(box) {

@@ -3,7 +3,8 @@
 // Drawn with calls.js. The server keeps all of it; here is only what is open on this device.
 let answering = null, allCalls = false; // the call whose answers show, and whether each of several has its own bar
 let quickEdit = null;                   // the quick message that is being changed, by its text
-let pinned = null, movedAt = 0;         // the call that opened by itself, and when another took its place
+let pinned = null, lastOpen = null, movedAt = 0; // the call that opened by itself, the one that was open last, and when another took its place
+const answeringNow = new Set();         // calls with an answer on its way; anything else being sent does not hold one up
 let demoOpen = false, demoCalls = new Set();
 const DEMO_SEEN = 'meshtrail-demo-offered';
 
@@ -25,7 +26,7 @@ function drawCall(a, open) {
     answers: a.answers.filter(x => x.current).map(x => ({ ...x, current: x.sent, at: clockAndDay(x.atUtc), arrived: arrived(x.arrived) })),
     stuck: way ? '' : state.gateways.some(g => g.connected) ? 'Nothing can be sent to them from here now. Reach them another way.' : NO_SEND,
   }, {
-    open, off: running, show: () => { answering = a.id; renderBars(); byKey(byId('bars'), 'answer0-' + a.id)?.focus(); },
+    open, off: answeringNow.has(a.id), show: () => { answering = lastOpen = a.id; renderBars(); byKey(byId('bars'), 'answer0-' + a.id)?.focus(); },
     answer: text => { if (performance.now() - movedAt > 700) void answerCall(a, text); }, taken: () => void answerCall(a, 'taken'), clear: () => void clearCall(a),
     map: position ? () => showOnMap(a.member) : null,
     chatName: offersPrivate(a.member) ? 'Message' : 'Message group', chat: offersPrivate(a.member) ? () => messagePerson(a.member) : reachable().some(g => g.id === a.group) ? () => openFeed(a.group) : null,
@@ -39,10 +40,11 @@ function callBars() {
   const many = calls.length > 2;
   if (!many) allCalls = false;
   // The one that is open stays open when another comes, so the buttons are not suddenly somebody else's.
-  const before = pinned;
   if (many || !waiting.some(a => a.id === pinned)) pinned = many ? null : waiting[0]?.id ?? null;
-  if (before !== null && pinned !== null && before !== pinned && answering === null) movedAt = performance.now();
-  const shown = answering ?? pinned, each = calls.map(a => drawCall(a, a.id === shown));
+  const shown = answering ?? pinned;
+  if (lastOpen !== null && shown !== null && lastOpen !== shown) movedAt = performance.now();
+  lastOpen = shown;
+  const each = calls.map(a => drawCall(a, a.id === shown));
   if (!many) return each;
   const names = [...new Set(calls.map(a => a.name))], first = waiting.toSorted((a, b) => Date.parse(a.atUtc) - Date.parse(b.atUtc))[0];
   const all = el('div', { className: 'bar help u sum' + (waiting.length ? '' : ' calm') }, icon(waiting.length ? 'warn' : 'check'), el('div', {}, el('b', {}, calls.length + ' people need assistance'),
@@ -61,23 +63,23 @@ function holdFocus(box) {
 }
 
 async function answerCall(a, text) {
-  if (running) return;
+  if (answeringNow.has(a.id)) return;
   const focus = holdFocus(byId('bars'));
-  running = true;
+  answeringNow.add(a.id);
   const mine = signedIn, way = wayTo(a);
   notice('');
   render();
   let answer;
   try { answer = await call('alarms/answer', { method: 'POST', wait: 90000, body: { id: a.id, count: a.count, text, key: textKey(), gateway: way?.gateway ?? '' } }); }
   catch (error) { answer = { ok: false, code: error.status === 401 ? 'signed_out' : 'no_server' }; }
-  running = false;
+  answeringNow.delete(a.id);
   if (mine !== signedIn) return;
   if (answer.code === 'signed_out') return showSignIn();
   if (answer.ok) {
     if (answering === a.id) answering = null;
     if (!answer.sent) notice('The Gateway has not taken your answer yet. It goes out as soon as it can. Until then the call stays as it is.', true);
   }
-  else notice({ asked_again: 'They asked again just now. Look at the call once more and answer it again.', cleared: 'This call was cleared already.',
+  else notice({ asked_again: 'They asked again just now. Look at the call once more and answer it again.', cleared: 'This call was cleared already.', same_now: 'The same answer is being sent from another screen right now.',
     sent_asked_again: 'Your answer was sent, but ' + a.name + ' asked again in the meantime. Answer once more.', sent_cleared: 'Your answer was sent. Somebody else cleared the call in the meantime.',
     private: answer.why === 'full' ? 'Too many messages are already waiting for ' + a.name + '. Your answer was not sent.' : 'Your answer was not sent. ' + whyNotPrivate(answer.why, a.name),
     uncertain: 'The Gateway did not confirm your answer, so they may not have got it. Check the messages before you answer again.',
@@ -97,13 +99,13 @@ const textKey = () => [...crypto.getRandomValues(new Uint8Array(16))].map(b => b
 // Until somebody changes the list, it begins with those for what the server is used for.
 const quickTexts = () => state.quick.texts ?? [...(isFamily() ? HOME_QUICK : isRescue() ? RESCUE_QUICK : []), ...state.quick.builtIn];
 function renderQuick(c, stop) {
-  const off = running || Boolean(c.member && !privateChat), texts = stop ? null : quickTexts(), key = JSON.stringify([texts, off, needHoldMs]);
+  const none = Boolean(c.member && !privateChat), off = running || none, needOff = needing || none, texts = stop ? null : quickTexts(), key = JSON.stringify([texts, off, needOff, needHoldMs]);
   c.quick.hidden = Boolean(stop);
   if (c.quickNow === key) return;
   const focus = c.quick.contains(document.activeElement) ? document.activeElement.getAttribute('data-key') : null;
   c.quickNow = key;
   if (stop) return void c.quick.replaceChildren();
-  quickRow(c.quick, texts, { off, need: () => void sendText(c, NEED), send: text => void sendText(c, text), edit: openQuick,
+  quickRow(c.quick, texts, { off, needOff, need: () => void sendText(c, NEED), send: text => void sendText(c, text), edit: openQuick,
     more: rest => menuButton({ key: 'quick-more-' + c.key, label: 'More quick messages', cls: 'chip-more', items: () => rest().map(text => ({ text, off: running, run: () => void sendText(c, text) })) }, 'More', icon('down')) });
   if (focus) byKey(c.quick, focus)?.focus();
 }
@@ -181,7 +183,7 @@ async function askReady(g, group, id) {
   running = false;
   if (mine !== signedIn) return;
   if (answer.code === 'signed_out') return showSignIn();
-  notice(answer.ok ? '' : { nobody: 'Nobody else is in this group yet.', closed: 'This ready check was closed already.', uncertain: 'The Gateway did not confirm the question, so some may not have got it. Ask again if nobody answers.' }[answer.code] ?? why(answer.code, 'group.send'), true);
+  notice(answer.ok ? '' : { nobody: 'Nobody else is in this group yet.', closed: 'This ready check was closed already.', starting: 'Somebody is asking this group right now.', uncertain: 'The Gateway did not confirm the question, so some may not have got it. Ask again if nobody answers.' }[answer.code] ?? why(answer.code, 'group.send'), true);
   await refresh();
   focus('ready-close');
 }

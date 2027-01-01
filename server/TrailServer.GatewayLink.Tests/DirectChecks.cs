@@ -18,15 +18,22 @@ static class DirectChecks
         public Task<(string?, string?, string?, long)> StatusAsync(string gateway, string group, string member, int order) =>
             Task.FromResult<(string?, string?, string?, long)>((StatusOff == gateway ? "offline" : StatusCode, Direct, Chat, Last));
         public string? StatusOff;
+        public int Room = int.MaxValue; // places on the board
+        public Action? Asked;
         public Task<(string?, string?)> SendAsync(string gateway, string group, string member, string chat, string text)
         {
             if (SendCode is not null && !Lost) return Task.FromResult<(string?, string?)>((SendCode, null));
+            if (Room <= 0) return Task.FromResult<(string?, string?)>(("full", null));
+            Room--;
             lock (Sent) Sent.Add(group + ":" + text);
             Last++;
             return Task.FromResult<(string?, string?)>(Lost ? (SendCode ?? "uncertain", null) : (null, Last.ToString()));
         }
-        public Task<(string?, string?, string?)> DeliveryAsync(string gateway, string group, string member, string chat, string number) =>
-            Task.FromResult<(string?, string?, string?)>((AskCode, State, null));
+        public Task<(string?, string?, string?)> DeliveryAsync(string gateway, string group, string member, string chat, string number)
+        {
+            Asked?.Invoke();
+            return Task.FromResult<(string?, string?, string?)>((AskCode, State, null));
+        }
     }
 
     public static async Task<int> RunAsync()
@@ -191,6 +198,39 @@ static class DirectChecks
             at = at.AddSeconds(20);
             await Settle(d, () => d.Texts(ana).All(t => t.State == "waiting"), "all on the board");
             Check(radio.Sent.Take(5).SequenceEqual(["42:Need assistance", "42:I\u2019m OK", "42:On my way", "42:t0", "42:t1"]) && radio.Sent.Count == 23, "the call, then the answers, then the others as they were written");
+            // The board is full with other people's texts: the next place is for the call, not for the one who tries first.
+            var cy = new string('c', 64);
+            string[] four = [new('0', 64), new('1', 64), new('2', 64), new('3', 64)];
+            radio = new Radio { List = [Place("42"), Place("42", who: bo), Place("42", who: cy), .. four.Select(m => Place("42", who: m))], Room = 16 };
+            d = New(radio);
+            for (var i = 0; i < 16; i++) d.Send(four[i % 4], Id(500 + i), "t" + i);
+            await Settle(d, () => radio.Sent.Count == 16 && four.All(m => d.Texts(m).All(t => t.State == "waiting")), "sixteen on the board");
+            void Free() { var t = d.Texts(four[0]).First(t => t.State == "waiting"); radio.Room++; d.Delivery("g1", "42", four[0], "aaaaaaaa", t.Number!, "delivered", null); }
+            d.Send(ana, Id(520), "Need assistance");
+            await Settle(d, () => d.Retrying(d.Texts(ana)[0]), "no room for the call");
+            d.Send(bo, Id(521), "usual");
+            await Task.Delay(50);
+            Check(d.Texts(bo)[0].State == "queued", "nor for another");
+            at = at.AddSeconds(1);
+            Free();
+            d.Send(cy, Id(522), "just now");
+            await Settle(d, () => d.Texts(ana)[0].State == "waiting", "the call goes at once");
+            Check(radio.Sent.Count == 17 && radio.Sent[^1] == "42:Need assistance", "and nobody else before it");
+            at = at.AddSeconds(20);
+            Free();
+            await Settle(d, () => radio.Sent.Count == 18, "then the others again");
+
+            // One that comes while the rest is being asked about need not wait for the next round.
+            radio = new Radio { List = [Place("42")], Room = 1 };
+            d = New(radio);
+            d.Send(ana, Id(540), "one");
+            await Settle(d, () => d.Texts(ana)[0].State == "waiting", "on the board");
+            radio.Asked = () => { radio.Asked = null; radio.Room = 9; d.Send(ana, Id(542), "Need assistance"); };
+            at = at.AddSeconds(61);
+            d.Send(ana, Id(541), "two");
+            for (var i = 0; i < 100 && radio.Sent.Count < 2; i++) await Task.Delay(10);
+            await Task.Delay(30);
+            Check(radio.Sent.SequenceEqual(["42:one", "42:Need assistance"]), "the call at once, the other when its time comes");
             // The gateway stays away for a day.
             radio = new Radio { List = [Place("42")], StatusCode = "offline" };
             d = New(radio);

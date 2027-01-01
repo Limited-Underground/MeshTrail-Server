@@ -45,6 +45,7 @@ public sealed class Alarms(string file = "", Func<DateTimeOffset>? now = null)
     private readonly KeptFile _file = new(file, KeptFor);
     private readonly Func<DateTimeOffset> _now = now ?? (() => DateTimeOffset.UtcNow);
     private readonly List<Alarm> _alarms = []; // oldest first
+    private readonly HashSet<(long, int, string)> _answering = [];
     private long _nextId = 1;
     private bool _dirty;
 
@@ -93,7 +94,12 @@ public sealed class Alarms(string file = "", Func<DateTimeOffset>? now = null)
     public bool Sent(Alarm a, Answer x) => x.Ref?.StartsWith("d ", StringComparison.Ordinal) != true || IsOut is null || IsOut(a.Member, x.Ref[2..]);
 
     // The same answer a moment ago, from another screen or a second press.
-    public bool JustSaid(Alarm a, string text) => (a.Answers ?? []).Any(x => x.Member is null && x.Count == a.Count && x.Text == text && _now() - x.AtUtc < TimeSpan.FromSeconds(10));
+    public static readonly TimeSpan SameAnswerFor = TimeSpan.FromSeconds(10);
+    public Answer? JustSaid(Alarm a, string text) => (a.Answers ?? []).LastOrDefault(x => x.Member is null && x.Count == a.Count && x.Text == text && _now() - x.AtUtc < SameAnswerFor);
+
+    // While one is being sent, the same one does not go out from another screen. Every true needs an Answered.
+    public bool Answering(long id, int count, string text) { lock (_gate) return _answering.Add((id, count, text)); }
+    public void Answered(long id, int count, string text) { lock (_gate) _answering.Remove((id, count, text)); }
 
     public Alarm? Find(long id) { lock (_gate) return _alarms.Find(a => a.Id == id); }
 

@@ -11,19 +11,20 @@ namespace TrailServer.Api.GatewayLink;
 public sealed class DirectOverLink(GatewayCommands commands) : IDirectGateway
 {
     private const int MaximumReceivedBytes = 320; // the contract says 80; a little more is kept, not lost
-    private readonly ConcurrentDictionary<string, Turns> _turns = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, SemaphoreSlim> _turns = new(StringComparer.Ordinal);
 
-    // One at a time per gateway, so they never fill the queue that group commands use too.
+    // One at a time per gateway, so they never fill the queue that group commands use too. A call and its answers do
+    // not wait here: the one before them may itself be waiting behind group commands.
     private async Task<(string? Code, JsonObject? Result)> RunAsync(string gateway, string command, Dictionary<string, string> fields, int? order = null)
     {
-        var turn = _turns.GetOrAdd(gateway, _ => new Turns());
-        await turn.WaitAsync(order ?? SendOrder.Of(fields.GetValueOrDefault("text")));
+        var turn = (order ?? SendOrder.Of(fields.GetValueOrDefault("text"))) == SendOrder.Usual ? _turns.GetOrAdd(gateway, _ => new SemaphoreSlim(1, 1)) : null;
+        if (turn is not null) await turn.WaitAsync();
         try
         {
             if (commands.Views().FirstOrDefault(v => v.Name == gateway) is not { Connected: true } view) return ("offline", null);
             return view.Direct ? await commands.RunDirectAsync(gateway, command, fields, order) : ("unsupported", null);
         }
-        finally { turn.Release(); }
+        finally { turn?.Release(); }
     }
 
     public IReadOnlyList<DirectPlace> Places() =>

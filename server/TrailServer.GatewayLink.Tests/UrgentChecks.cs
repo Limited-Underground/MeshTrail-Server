@@ -87,7 +87,8 @@ static class UrgentChecks
             Check(some.List()[0] is { Count: 2, Private: false } && some.Help(some.List()[0]) is null && some.OpenHelp == "coming", "asked again in private: red here, and the open pages do not change");
             some.Raise("West", "42", ana, "Ana", "3", isPrivate: false);
             Check(some.OpenHelp is null, "asked again in the group: red there too");
-            Check(some.JustSaid(some.List()[0], "On my way") is false && some.AnswerFromHere(1, 3, "On my way", null) is null && some.JustSaid(some.List()[0], "On my way"), "the same from two screens at once goes out once");
+            Check(some.JustSaid(some.List()[0], "On my way") is null && some.AnswerFromHere(1, 3, "On my way", null) is null && some.JustSaid(some.List()[0], "On my way") is not null
+                && some.Answering(1, 3, "On my way") && !some.Answering(1, 3, "On my way") && some.Answering(1, 3, "Where are you?"), "the same from two screens at once goes out once");
 
             // ---- "Ready check" ----
             Say(ana, "Ana", "I'm ready");
@@ -108,6 +109,14 @@ static class UrgentChecks
             Check(second > check && ready.List().Count == 1, "a new one takes the place of the last");
             ready.Undo(second, before);
             Check(ready.List() is [{ } back] && back.Id == check && back.People[0].ReadyUtc is not null, "the question was not sent: the last one is there again");
+            at = at.AddMinutes(1);
+            (second, before) = ready.Begin("42", [(bo, "Bo"), (new string('c', 64), "Cy")]);
+            ready.Text("42", new string('c', 64), "Cy", "I'm ready", null);
+            ready.Undo(second, before);
+            Check(ready.List() is [{ } merged] && merged.Id == check && merged.People.Count == 3 && merged.People.All(p => p.ReadyUtc is not null), "an answer that came meanwhile is kept");
+            Check(ready.Starting("42") && !ready.Starting("42") && ready.Starting("43"), "one start at a time in a group");
+            ready.Started("42");
+            Check(ready.Starting("42"), "then the next");
             ready.Begin("42", [(bo, "Bo")]);
             ready.Close(check);
             Check(ready.List().Count == 1, "an old page cannot close the new one");

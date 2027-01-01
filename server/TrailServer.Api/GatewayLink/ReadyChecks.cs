@@ -22,6 +22,7 @@ public sealed class ReadyChecks(string file = "", Func<DateTimeOffset>? now = nu
     private readonly KeptFile _file = new(file, TimeSpan.FromDays(7));
     private readonly Func<DateTimeOffset> _now = now ?? (() => DateTimeOffset.UtcNow);
     private readonly List<Check> _checks = [];
+    private readonly HashSet<string> _starting = new(StringComparer.Ordinal); // groups
     private long _nextId = 1;
     private bool _dirty;
 
@@ -29,6 +30,10 @@ public sealed class ReadyChecks(string file = "", Func<DateTimeOffset>? now = nu
     public IReadOnlyList<Check> List() { lock (_gate) return _checks.ToArray(); }
 
     public static bool IsReady(string? text) => Alarms.Same(text, "I'm ready");
+
+    // One new check at a time for a group, until it is known whether the question went out. Every true needs a Started.
+    public bool Starting(string group) { lock (_gate) return _starting.Add(group); }
+    public void Started(string group) { lock (_gate) _starting.Remove(group); }
 
     // Before the question goes out, so an answer that is quick is not missed. Before: the one it replaces, for Undo.
     public (long Id, Check? Before) Begin(string group, IEnumerable<(string Member, string Name)> people)
@@ -45,13 +50,19 @@ public sealed class ReadyChecks(string file = "", Func<DateTimeOffset>? now = nu
         }
     }
 
-    // The question was not sent: as before, unless somebody started another meanwhile.
+    // The question was not sent: as before, with what was written meanwhile, unless somebody closed it.
     public void Undo(long id, Check? before)
     {
         lock (_gate)
         {
-            if (_checks.RemoveAll(c => c.Id == id) == 0) return;
-            if (before is not null) _checks.Add(before);
+            if (_checks.Find(c => c.Id == id) is not { } not) return;
+            _checks.Remove(not);
+            if (before is not null)
+            {
+                var said = not.People.Where(p => p.ReadyUtc is not null).ToDictionary(p => p.Member);
+                _checks.Add(before with { People = [.. before.People.Select(p => p.ReadyUtc is null && said.TryGetValue(p.Member, out var now) ? now : p),
+                    .. said.Values.Where(p => before.People.All(b => b.Member != p.Member))] });
+            }
             _dirty = true;
             Save();
         }

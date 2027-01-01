@@ -286,6 +286,44 @@ test("an answer that waits here is none until the Gateway has it, and the button
   await page.see("document.querySelectorAll('#bars .bar.help').length === 0", "no bar");
 });
 
+test("another message on its way does not hold up an answer, a call, or the buttons for them", { skip }, async () => {
+  gateway.dropResults = 1; // the board is slow: the first answer is lost, and it is asked again after 10 s
+  await page.run("void act('', 'Barn', 'group.send', { group: " + js(crew.id) + ", text: 'Slow one' })");
+  await page.see("running", "it is on its way");
+  say(home, "Ana", "Need assistance");
+  await shows("bars", "Ana needs assistance");
+  assert.deepEqual(await page.run("[...document.querySelectorAll('#bars .ans button')].map(b => b.disabled)"), [false, false, false, false, false]);
+  await openGroup("Trail crew");
+  assert.deepEqual(await page.run("(c => [c.querySelector('.na').disabled, c.querySelector('.chip').disabled])(columns.get(" + js(crew.id) + ").quick)"), [false, true]);
+  await press("On my way");
+  await page.see("answeringNow.size === 1 && running", "both at once");
+  assert.deepEqual(await page.run("[...document.querySelectorAll('#bars .ans button')].map(b => b.disabled)"), [true, true, true, true, true], "the same call waits for its answer");
+  await page.see("document.querySelector('#bars .calm b')?.textContent === 'Server is on the way to Ana' && !running && answeringNow.size === 0", "green", 30000);
+});
+
+test("when the open call goes away, a press that was meant for it does not answer the next", { skip }, async () => {
+  say(home, "Ana", "Need assistance");
+  await shows("bars", "Ana needs assistance");
+  say(crew, "Luke", "Need assistance");
+  await shows("bars", "Luke needs assistance");
+  await answer("Luke", "Answer");
+  const before = sentTexts().length;
+  const went = await page.run(`(async () => {
+    const luke = openAlarms().find(a => a.name === 'Luke');
+    await call('alarms/confirm', { method: 'POST', body: { id: String(luke.id), count: String(luke.count) } });
+    await refresh();
+    const button = document.querySelector('#bars [data-key^=answer0]');
+    button.click();
+    return [button.dataset.key === 'answer0-' + openAlarms().find(a => a.name === 'Ana').id, answeringNow.size];
+  })()`);
+  assert.deepEqual([went, sentTexts().length], [[true, 0], before]);
+  await sleep(800);
+  await press("On my way");
+  await page.see("document.querySelector('#bars .calm b')?.textContent === 'Server is on the way to Ana'", "green");
+  await clear("Ana");
+  await page.see("document.querySelectorAll('#bars .bar.help').length === 0", "no bar");
+});
+
 test("answers are kept over a restart, and nothing of them is in the log", { skip }, async () => {
   say(crew, "Zephyrine", "Need assistance");
   await shows("bars", "Zephyrine needs assistance");

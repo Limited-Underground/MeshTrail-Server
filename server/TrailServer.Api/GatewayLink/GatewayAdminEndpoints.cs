@@ -141,9 +141,15 @@ public static class GatewayAdminEndpoints
         {
             if (await ReadAsync<AnswerBody>(context) is not { } b || b.Key is not { Length: 32 } || !b.Key.All(char.IsAsciiHexDigitLower)
                 || b.Text != Alarms.Taken && !Alarms.ServerAnswers.Contains(b.Text)) return Problem(StatusCodes.Status400BadRequest, "invalid_request");
+            if (!alarms.Answering(b.Id, b.Count, b.Text)) return Results.Ok(new { ok = false, code = "same_now" });
+            try { return await AnswerAsync(b, alarms, commands, messages); }
+            finally { alarms.Answered(b.Id, b.Count, b.Text); }
+        });
+        static async Task<IResult> AnswerAsync(AnswerBody b, Alarms alarms, GatewayCommands commands, DirectMessages messages)
+        {
             if (alarms.Find(b.Id) is not { ConfirmedAtUtc: null } alarm) return Results.Ok(new { ok = false, code = "cleared" });
             if (alarm.Count != b.Count) return Results.Ok(new { ok = false, code = "asked_again" });
-            if (alarms.JustSaid(alarm, b.Text)) return Results.Ok(new { ok = true, sent = true });
+            if (alarms.JustSaid(alarm, b.Text) is { } same) return Results.Ok(new { ok = true, sent = alarms.Sent(alarm, same) });
             string? reference = null;
             if (b.Text == Alarms.Taken) { }
             else if (b.Gateway is { Length: > 0 } gateway && !alarm.Private)
@@ -161,7 +167,7 @@ public static class GatewayAdminEndpoints
             }
             var late = alarms.AnswerFromHere(b.Id, b.Count, b.Text, reference);
             return Results.Ok(new { ok = late is null, code = late is null || b.Text == Alarms.Taken ? late : "sent_" + late, sent = reference?[0] != 'd' || messages.IsOut(alarm.Member, b.Key) });
-        });
+        }
 
         // The quick messages, the whole list at once.
         admin.MapPost("/quick", async (HttpContext context, QuickMessages quick) =>
@@ -179,11 +185,16 @@ public static class GatewayAdminEndpoints
             // Not the Gateway itself: it is the one that asks.
             var people = (found?.Members ?? []).Where(m => m.Connected is not null && !(found!.Admin && m.Role == "admin")).Select(m => (m.Key, m.Name)).ToArray();
             if (people.Length == 0) return Results.Ok(new { ok = false, code = "nobody" });
-            var (id, before) = b.Id == 0 ? ready.Begin(group, people) : (b.Id, null);
-            var sent = await commands.RunAsync(name, "group.send", new Dictionary<string, string> { ["group"] = group, ["text"] = ReadyChecks.Question });
-            if (!sent.Ok && sent.Code != "uncertain") { if (b.Id == 0) ready.Undo(id, before); }
-            else if (b.Id != 0) ready.Again(id, people);
-            return Results.Ok(new { ok = sent.Ok, code = sent.Code });
+            if (!ready.Starting(group)) return Results.Ok(new { ok = false, code = "starting" });
+            try
+            {
+                var (id, before) = b.Id == 0 ? ready.Begin(group, people) : (b.Id, null);
+                var sent = await commands.RunAsync(name, "group.send", new Dictionary<string, string> { ["group"] = group, ["text"] = ReadyChecks.Question });
+                if (!sent.Ok && sent.Code != "uncertain") { if (b.Id == 0) ready.Undo(id, before); }
+                else if (b.Id != 0) ready.Again(id, people);
+                return Results.Ok(new { ok = sent.Ok, code = sent.Code });
+            }
+            finally { ready.Started(group); }
         });
         admin.MapPost("/ready/close", async (HttpContext context, ReadyChecks ready) =>
         {

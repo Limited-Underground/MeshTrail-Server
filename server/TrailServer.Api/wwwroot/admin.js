@@ -12,6 +12,8 @@ const RULES = { off: 'Location sharing is off', optional: 'Each person chooses',
 let state = null;          // the last answer
 let clockOffset = 0;       // server time minus this device's time
 let running = false;       // one command at a time from this screen
+let needing = false;       // and one "Need assistance", which waits for none of them
+let notices = 0;           // so that a command that went well takes away only its own notice
 let invite = null;         // { gateway, group, name, until, before } while the dialog is open
 let network = null;        // the devices the Gateways hear, while that page is open
 let selected = null;       // whose card is open, on the Map and Groups pages
@@ -396,6 +398,7 @@ function showOnMap(member) {
 }
 
 function notice(text, bad = false) {
+  notices++;
   byId('notice').removeAttribute('data-lost');
   byId('notice').textContent = text;
   byId('notice').hidden = !text;
@@ -432,16 +435,17 @@ async function ask(gateway, command, fields = {}) {
 
 // A command someone pressed a button for. done(answer) runs before the page can be used again, to empty
 // the box the command came from. An answer that comes after signing out is dropped.
-async function act(doing, gateway, command, fields, done = () => {}) {
-  if (running) return { ok: false, code: 'running' };
-  running = true;
+async function act(doing, gateway, command, fields, done = () => {}, need = false) {
+  if (need ? needing : running) return { ok: false, code: 'running' };
+  if (need) needing = true; else running = true;
   const mine = signedIn;
   notice(doing);
+  const own = notices;
   render();
   const answer = await ask(gateway, command, fields);
-  running = false;
+  if (need) needing = false; else running = false;
   if (mine !== signedIn) return { ok: false, code: 'signed_out' };
-  notice(answer.ok ? '' : why(answer.code, command), !answer.ok);
+  if (!answer.ok || own === notices) notice(answer.ok ? '' : why(answer.code, command), !answer.ok);
   done(answer);
   await refresh();
   return mine === signedIn ? answer : { ok: false, code: 'signed_out' };
@@ -1313,13 +1317,14 @@ async function createGroup(event) {
 
 // The box, or a quick message: that one leaves what is in the box.
 async function sendText(c, text = c.input.value.trim()) {
-  if (!text || running || bytes(text) > state.limits.textBytes) return;
+  const need = isNeed(text);
+  if (!text || (need ? needing : running) || bytes(text) > state.limits.textBytes) return;
   const focus = holdFocus(c.quick);
   if (c.member) { await sendPrivate(c.member, text); return focus('quick-edit'); }
   const found = chatGroups().find(({ group }) => group.group === c.key);
   if (whyNotGroup(found)) return;
   // A text the server marked unsure is in the list with a warning; leaving it in the box would invite a second send.
-  const answer = await act('', found.g.name, 'group.send', { group: c.key, text }, answer => { if (answer.ok || answer.code === 'uncertain') sentFrom(c.key, text); });
+  const answer = await act('', found.g.name, 'group.send', { group: c.key, text }, answer => { if (answer.ok || answer.code === 'uncertain') sentFrom(c.key, text); }, need);
   if (answer.ok || answer.code === 'uncertain') toEnd(c);
   renderMessages();
   focus('quick-edit');
@@ -1332,19 +1337,20 @@ function sentFrom(key, text) {
 }
 
 async function sendPrivate(member, text) {
-  if (running) return;
+  const need = isNeed(text);
+  if (need ? needing : running) return;
   // The same id when it is pressed again after no answer, so the server keeps it once.
   const key = member + '\n' + text;
   let kept = unsent.get(key);
   if (!kept) unsent.set(key, kept = { member, text, after: privateChat?.member === member ? privateChat.texts.at(-1)?.seq ?? 0 : Infinity, id: textKey() });
-  running = true;
+  if (need) needing = true; else running = true;
   const mine = signedIn;
   notice('');
   render();
   let answer;
   try { answer = await call('direct/send', { method: 'POST', body: { member, text, id: kept.id } }); }
   catch (error) { answer = { ok: false, code: error.status === 401 ? 'signed_out' : 'no_server' }; }
-  running = false;
+  if (need) needing = false; else running = false;
   if (mine !== signedIn) return;
   if (answer.code === 'signed_out') return showSignIn();
   // No answer, but the list has shown meanwhile that the server has it.
